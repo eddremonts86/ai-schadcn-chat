@@ -1,12 +1,19 @@
 name: Publish to npm
 
 # Publishes the package to npm when a GitHub Release is published, or on a
-# manual dispatch. The release tag (e.g. v0.2.0) must match the version in
-# package.json — the workflow verifies this before publishing so a mistagged
+# manual dispatch. The release tag (e.g. v0.2.1) must match the version in
+# package.json — the workflow checks this before publishing so a mistagged
 # release fails fast instead of shipping the wrong version.
 #
-# Requires the NPM_TOKEN repository secret (npm automation token with publish
-# rights). Node 20 matches the Dockerfile build environment.
+# `id-token: write` is in place and provenance is signed on every publish, so
+# the OIDC half of Trusted Publishing works. The write itself still uses the
+# NPM_TOKEN secret: npm returns 404 on the PUT until a trusted publisher is
+# registered for this package on npmjs.com naming this repository and this
+# workflow file. Once it is, the NPM_TOKEN block below can go.
+#
+# pnpm comes from the `packageManager` field so CI uses the version that wrote
+# pnpm-lock.yaml; a mismatch there is the usual cause of --frozen-lockfile
+# failing only in CI.
 
 on:
   release:
@@ -15,6 +22,9 @@ on:
 
 permissions:
   contents: read
+  # Required for Trusted Publishing: npm verifies a short-lived OIDC token
+  # minted by GitHub for this workflow instead of a long-lived secret.
+  id-token: write
 
 jobs:
   publish:
@@ -23,12 +33,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9.15.0
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
@@ -48,7 +56,48 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm build
 
+      # `build` ends with verify-dist, but run it on its own so a packaging
+      # regression is reported as its own failed step rather than buried in
+      # the build log.
+      - run: pnpm verify:dist
+
+      - name: Check the version is not already on npm
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          NAME="$(node -p "require('./package.json').name")"
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "::error::$NAME@$VERSION is already published — bump the version first."
+            exit 1
+          fi
+          echo "$NAME@$VERSION is not on npm yet."
+
+
+      # Trusted Publishing. npm mints the credential from this workflow's OIDC
+      # identity, so there is no token to store, rotate or leak — which also
+      # sidesteps npm removing direct publish from bypass-2FA granular tokens
+      # in January 2027. Requires `id-token: write` above, npm 11.5.1+, and a
+      # trusted publisher registered for the package on npmjs.com naming this
+      # repository and this workflow file.
+      #
+      # --provenance records where the tarball was built; that part works
+      # already, because it only needs the OIDC token GitHub mints here. The
+      # credential for the write itself still comes from NPM_TOKEN until a
+      # trusted publisher is registered on npmjs.com for this package.
+      #
+      # Publishing with pnpm is deliberately avoided — it routes the version
+      # through npm's staging area while reporting "Published", which is what
+      # made 0.2.1 unusable.
       - name: Publish
-        run: pnpm publish --no-git-checks --access public
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm install -g npm@latest
+          # OIDC alone was tried and the registry answered 404 on the PUT while
+          # happily signing provenance: GitHub mints the identity, but npm only
+          # accepts it once a trusted publisher is registered for the package.
+          # Until that exists the token has to be present, so it is written to
+          # the project .npmrc, which wins over the userconfig setup-node writes.
+          if [ -n "$NPM_TOKEN" ]; then
+            printf '\n//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" >> .npmrc
+          fi
+          npm publish --access public --provenance

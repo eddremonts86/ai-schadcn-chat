@@ -169,6 +169,66 @@ describe("OpenAIProvider — SSE parsing", () => {
     );
   });
 
+  it("surfaces an error frame instead of ending the stream silently", async () => {
+    // A rate limit, an unknown model or a dropped upstream arrives as a frame
+    // carrying only `error`. It used to match no branch, so the stream ended
+    // with no content and no error: an empty assistant bubble.
+    const chunks: unknown[] = [];
+    for await (const c of streamOf([
+      'data: {"error":{"message":"429 Token Plan rate limit reached","type":"rate_limit_exceeded","code":"rate_limit_exceeded"}}\n\n',
+      "data: [DONE]\n\n",
+    ])) {
+      chunks.push(c);
+    }
+    const errored = chunks.find(
+      (c) => (c as { error?: { message?: string } }).error,
+    ) as { error: { message: string; code: string; retryable: boolean } } | undefined;
+    expect(errored).toBeDefined();
+    expect(errored!.error.message).toContain("rate limit reached");
+    // Classified, not passed through: the UI has written copy for rate_limit
+    // and would otherwise fall back to its generic message.
+    expect(errored!.error.code).toBe("rate_limit");
+    expect(errored!.error.retryable).toBe(true);
+  });
+
+  it("classifies the provider's own error vocabulary", async () => {
+    const classify = async (raw: Record<string, string>) => {
+      const chunks: unknown[] = [];
+      for await (const c of streamOf([`data: ${JSON.stringify({ error: raw })}\n\n`])) {
+        chunks.push(c);
+      }
+      return (chunks.find((c) => (c as { error?: unknown }).error) as {
+        error: { code: string };
+      }).error.code;
+    };
+
+    expect(await classify({ message: "x", code: "invalid_api_key" })).toBe("auth");
+    expect(await classify({ message: "x", type: "invalid_params" })).toBe("bad_request");
+    expect(await classify({ message: "maximum context length exceeded" })).toBe(
+      "context_overflow",
+    );
+    expect(await classify({ message: "x", type: "server_error" })).toBe("server");
+    expect(await classify({ message: "something odd" })).toBe("unknown");
+  });
+
+  it("reports an error frame that arrives after partial content", async () => {
+    const chunks: unknown[] = [];
+    for await (const c of streamOf([
+      'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
+      'data: {"error":{"message":"upstream closed"}}\n\n',
+    ])) {
+      chunks.push(c);
+    }
+    expect(chunks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ delta: "partial" }),
+        expect.objectContaining({
+          error: expect.objectContaining({ message: expect.stringContaining("upstream closed") }),
+        }),
+      ]),
+    );
+  });
+
   it("extracts tool_calls", async () => {
     const chunks: unknown[] = [];
     for await (const c of streamOf([
