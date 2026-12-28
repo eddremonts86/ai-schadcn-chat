@@ -108,10 +108,6 @@ const config = {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
-        "message-in": {
-          "0%": { opacity: "0", transform: "translateY(6px) scale(0.98)" },
-          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
-        },
         shimmer: {
           "0%": { "background-position": "-200% 0" },
           "100%": { "background-position": "200% 0" },
@@ -127,7 +123,6 @@ const config = {
         "caret-flash": "caret-flash 700ms ease-out",
         "accordion-down": "accordion-down 200ms ease-out",
         "accordion-up": "accordion-up 200ms ease-out",
-        "message-in": "message-in 180ms ease-out both",
       },
     },
   },

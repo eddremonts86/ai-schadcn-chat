@@ -4,7 +4,8 @@
 
 [![npm version](https://img.shields.io/npm/v/@edd_remonts/ai-schadcn-chat.svg)](https://www.npmjs.com/package/@edd_remonts/ai-schadcn-chat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue.svg)](https://www.typescriptlang.org/)
+
+[Changelog](./CHANGELOG.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
 
 ## Demo
 
@@ -17,11 +18,7 @@ pnpm exec vite --config demo/vite.config.ts build
 # static output → demo/dist/
 ```
 
-The published `dist/` and `demo/dist/` are independent artifacts — the
-package and the demo do not need each other at install time. The demo
-imports `@edd_remonts/ai-schadcn-chat` from npm (see `demo/package.json`) so the
-deployed demo bundle does not require the package source on the
-server.
+The demo builds from the source in `src/`, so it always shows the code of the checkout.
 
 ## Deployment
 
@@ -102,6 +99,8 @@ VITE_MINIMAX_API_KEY=sk-…
 VITE_MINIMAX_BASE_URL=https://api.MiniMax.chat/v1
 VITE_MINIMAX_MODEL=MiniMax-M2
 ```
+
+> **Keys in the browser.** A `VITE_` variable ends up in the JavaScript that every visitor downloads. Use one for local work only. In a public app, point `baseUrl` to a route of your own server that adds the key.
 
 In Next.js / non-Vite environments, drop the `VITE_` prefix (or expose them through your bundler of choice). The engine checks `process.env` first, then `import.meta.env`, so both runtimes work.
 
@@ -343,12 +342,16 @@ const renderMessage = (msg, defaultRender) =>
 To compose your own layout without `ChatPanel`:
 
 ```tsx
-import { ChatProvider, ChatHeader, MessageList, ChatComposer, useChat } from "@edd_remonts/ai-schadcn-chat";
+import { ChatProvider, ChatComposer, MessageList, TooltipProvider } from "@edd_remonts/ai-schadcn-chat";
 
 <ChatProvider config={config}>
-  <MyCustomHeader />
-  <MessageList />
-  <ChatComposer renderSendButton={MySendButton} />
+  <TooltipProvider>
+    <div className="flex h-full flex-col">
+      <MyCustomHeader />
+      <MessageList />
+      <ChatComposer renderSendButton={MySendButton} />
+    </div>
+  </TooltipProvider>
 </ChatProvider>
 ```
 
@@ -380,25 +383,18 @@ A reply can link to an image on any site, and by default the browser loads it, w
 
 Conversations are persisted to `localStorage` automatically when `persistKey` is set (default: `"ai-schadcn-chat:default"`). Pass `persistKey: false` to disable. Switching `persistKey` at runtime switches the storage namespace — handy for multi-user or multi-tenant apps.
 
-## Demo
-
-The repo ships with a Vite-powered demo under `demo/`:
+## Development
 
 ```bash
 pnpm install
-pnpm demo            # starts the demo on http://localhost:5173
-# or
-pnpm install && pnpm dev
+pnpm demo            # the demo, on http://localhost:5173
+pnpm typecheck && pnpm lint && pnpm test:unit
+pnpm test:e2e        # opens the demo in a browser with simulated replies
 ```
 
-Create `demo/.env` with your real key before launching:
+To chat with a real model in the demo, create `demo/.env` (git-ignored) with `VITE_MINIMAX_API_KEY=sk-…`.
 
-```bash
-# demo/.env
-VITE_MINIMAX_API_KEY=sk-…
-```
-
-`demo/.env` is git-ignored.
+To release, set the version in `package.json`, describe it in `CHANGELOG.md` and publish a GitHub Release with the tag `v<version>`. That is what publishes to npm.
 
 ## Build
 

@@ -21,5 +21,10 @@ export default defineConfig({
     baseURL: "http://localhost:5173",
     headless: true,
   },
+  webServer: {
+    command: "pnpm demo",
+    url: "http://localhost:5173",
+    reuseExistingServer: !process.env.CI,
+  },
   reporter: "list",
 });
