@@ -28,8 +28,8 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
-import { useChat } from "../../hooks/useChat.js";
+import { memo, useState } from "react";
+import { useChat, useChatSettings } from "../../hooks/useChat.js";
 import { useLabels } from "../../hooks/useLabels.js";
 import type { ChatLabels } from "../../labels/en.js";
 import { Bubble, BubbleContent } from "./Chatbubble.js";
@@ -56,7 +56,7 @@ import {
   CollapsibleTrigger,
 } from "../ui/collapsible.js";
 import { Markdown } from "./Markdown.js";
-import { useOptionalChat } from "./ChatProvider.js";
+import { useOptionalChatSettings } from "./ChatProvider.js";
 import { ReasoningPanel, splitReasoning } from "./ReasoningPanel.js";
 import { Textarea } from "../ui/input.js";
 import { extractMessageText } from "../../lib/attachments.js";
@@ -98,18 +98,14 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
           </MessageScrollerViewport>
         ) : (
           <MessageScrollerViewport>
-            <MessageScrollerContent className={cn("mx-auto w-full max-w-3xl gap-5 px-3 py-6 sm:px-5", contentClassName)}>
+            <MessageScrollerContent className={cn("mx-auto w-full max-w-3xl gap-[var(--chat-gap,1.25rem)] px-3 py-6 sm:px-5", contentClassName)}>
               {messages.map((msg, idx) => (
-                <MessageScrollerItem
+                <MessageRow
                   key={msg.id}
-                  id={msg.id}
-                  scrollAnchor={idx === messages.length - 1}
-                >
-                  <MessageItem
-                    message={msg}
-                    isStreaming={chat.isStreaming && idx === messages.length - 1}
-                  />
-                </MessageScrollerItem>
+                  message={msg}
+                  isLast={idx === messages.length - 1}
+                  isStreaming={chat.isStreaming && idx === messages.length - 1}
+                />
               ))}
             </MessageScrollerContent>
           </MessageScrollerViewport>
@@ -122,12 +118,51 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
           <span className="sr-only">{l.scrollToEnd}</span>
         </MessageScrollerButton>
       </MessageScroller>
+      <ReplyAnnouncer key={chat.conversationId} />
     </MessageScrollerProvider>
   );
 }
 
+/**
+ * Tells screen readers that a reply is on its way, then reads it once it is
+ * complete. The list itself is not a live region: it would read every token.
+ */
+function ReplyAnnouncer() {
+  const { messages, isStreaming } = useChat();
+  const l = useLabels();
+  const lastId = messages.at(-1)?.id;
+  const [replyId, setReplyId] = useState<string>();
+  if (isStreaming && lastId !== replyId) setReplyId(lastId);
+
+  const reply = messages.find((m) => m.id === replyId);
+  let text = "";
+  if (isStreaming) text = l.assistantTyping;
+  else if (reply?.status === "error") text = humanizeError(reply.error, l).title;
+  else if (reply) text = splitReasoning(reply.content).answer;
+  return (
+    <p role="status" className="sr-only">
+      {text}
+    </p>
+  );
+}
+
+/** Memoized: while a reply streams, only its own row renders again. */
+const MessageRow = memo(function MessageRow({
+  message,
+  isLast,
+  isStreaming,
+}: MessageItemProps & { isLast: boolean }) {
+  const renderMessage = useChatSettings().config.ui?.renderMessage;
+  const item = <MessageItem message={message} isStreaming={isStreaming} />;
+  return (
+    <MessageScrollerItem id={message.id} scrollAnchor={isLast}>
+      {renderMessage ? renderMessage(message, () => item) : item}
+    </MessageScrollerItem>
+  );
+});
+
 function WelcomeScreen() {
-  const chat = useChat();
+  const chat = useChatSettings();
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
 
@@ -138,7 +173,7 @@ function WelcomeScreen() {
   if (ui.emptyState) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-center">
-        {ui.emptyState as React.ReactNode}
+        {ui.emptyState}
       </div>
     );
   }
@@ -168,7 +203,7 @@ function WelcomeScreen() {
             variant="outline"
             onClick={() => void chat.send(s)}
             style={{ animationDelay: `${i * 60}ms` }}
-            className="animate-message-in group h-auto justify-start gap-3 whitespace-normal rounded-xl border-border/70 bg-card/60 px-4 py-3 text-left text-sm font-normal transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card hover:shadow-[0_8px_24px_-12px_oklch(var(--glow)/0.4)]"
+            className="animate-message-in group h-auto justify-start gap-3 whitespace-normal rounded-xl border-border/70 bg-card/60 px-4 py-3 text-left text-sm font-normal transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card hover:shadow-md"
           >
             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
               <Sparkles className="size-3.5" />
@@ -187,7 +222,7 @@ interface MessageItemProps {
 }
 
 function MessageItem({ message, isStreaming }: MessageItemProps) {
-  const chat = useChat();
+  const chat = useChatSettings();
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
   const l = useLabels();
@@ -259,7 +294,10 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
           (displayText.trim().length > 0 || showThinking) && (
             <Bubble variant={variant} align={align}>
               <BubbleContent
-                className={cn(isUser ? "surface-tinted text-foreground" : "surface-elevated")}
+                className={cn(
+                  "px-[var(--chat-pad-x,1.25rem)] py-[var(--chat-pad-y,1rem)]",
+                  isUser ? "surface-tinted" : "surface-elevated",
+                )}
               >
                 {showThinking ? (
                   <ThinkingDots />
@@ -309,7 +347,11 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
 
         {/* Generation stats (assistant, completed). */}
         {!isUser && message.status === "complete" && (
-          <MessageStats message={message} answer={displayText} />
+          <MessageStats
+            message={message}
+            answer={displayText}
+            showTokens={ui.showTokenCount ?? true}
+          />
         )}
 
         {/* Hover actions + timestamp. */}
@@ -373,7 +415,7 @@ function MessageActions({
   showRegenerate?: boolean;
   showEdit?: boolean;
 }) {
-  const chat = useChat();
+  const chat = useChatSettings();
   const l = useLabels();
   const [copied, setCopied] = useState(false);
   const isAssistant = message.role === "assistant";
@@ -395,12 +437,12 @@ function MessageActions({
   return (
     <MessageFooter
       className={cn(
-        "w-fit gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100",
+        "w-fit gap-0.5 [@media(hover:hover)]:opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100",
         align === "end" && "flex-row-reverse self-end",
       )}
     >
       <Button type="button" variant="ghost" size="icon-sm" onClick={copy} aria-label={copied ? l.copied : l.copyMessage} className={btn}>
-        {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+        {copied ? <Check className="size-3.5 text-[color:var(--chat-success)]" /> : <Copy className="size-3.5" />}
       </Button>
       {isAssistant && showRegenerate && (
         <Button type="button" variant="ghost" size="icon-sm" onClick={() => void chat.regenerate()} aria-label={l.regenerate} className={btn}>
@@ -418,7 +460,7 @@ function MessageActions({
         </Button>
       )}
       {showTimestamp && (
-        <span className="px-1.5 text-[11px] tabular-nums text-muted-foreground/70">
+        <span className="px-1.5 text-[11px] tabular-nums text-muted-foreground">
           {formatTime(message.createdAt, chat.config.ui?.locale)}
         </span>
       )}
@@ -429,18 +471,22 @@ function MessageActions({
 function MessageStats({
   message,
   answer,
+  showTokens,
 }: {
   message: ChatMessage;
   answer: string;
+  showTokens: boolean;
 }) {
   const l = useLabels();
-  const locale = useOptionalChat()?.config.ui?.locale;
+  const locale = useOptionalChatSettings()?.config.ui?.locale;
   const decimal = (n: number, digits: number) =>
     n.toLocaleString(locale ?? "en", {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });
-  const tokens = message.usage?.completionTokens ?? estimateTokens(answer);
+  const tokens = showTokens
+    ? (message.usage?.completionTokens ?? estimateTokens(answer))
+    : 0;
   const durMs =
     message.startedAt && message.completedAt
       ? message.completedAt - message.startedAt
@@ -450,7 +496,7 @@ function MessageStats({
   if (!tokens && !secs && !message.model) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 px-3 text-[11px] text-muted-foreground/70">
+    <div className="flex flex-wrap items-center gap-3 px-3 text-[11px] text-muted-foreground">
       {message.model && (
         <span
           className="inline-flex items-center gap-1"
@@ -527,17 +573,14 @@ function ThinkingDots() {
   return (
     <span
       className="flex items-center gap-1 py-1"
-      role="status"
+      role="img"
       aria-label={l.assistantTyping}
     >
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="size-2 rounded-full bg-primary"
-          style={{
-            animation: "typing-bounce 1.2s ease-in-out infinite",
-            animationDelay: `${i * 0.18}s`,
-          }}
+          className="chat-typing-dot size-2 rounded-full bg-primary"
+          style={{ animationDelay: `${i * 0.18}s` }}
         />
       ))}
     </span>
@@ -555,9 +598,9 @@ function MessageBody({
 }) {
   // Pull the active config (if any) so markdown can pick up the per-chat
   // typeset styling without changing this component's prop signature.
-  // useOptionalChat returns null when the MessageList renders outside a
+  // useOptionalChatSettings returns null when the MessageList renders outside a
   // ChatProvider (e.g. in tests) — we fall back to the legacy look in that case.
-  const chatCtx = useOptionalChat();
+  const chatCtx = useOptionalChatSettings();
   const typeset = chatCtx?.config.ui?.typeset;
   const ui = chatCtx?.config.ui ?? {};
   const enableCodeHighlight = ui.enableCodeHighlight ?? true;
@@ -569,7 +612,7 @@ function MessageBody({
       </pre>
     );
   }
-  if (isUser) {
+  if (isUser || ui.enableMarkdown === false) {
     return <span className="whitespace-pre-wrap break-words">{text}</span>;
   }
   return (
@@ -577,6 +620,8 @@ function MessageBody({
       typeset={typeset}
       enableCodeHighlight={enableCodeHighlight}
       enableCopyButtons={enableCopyButtons}
+      enableRemoteImages={ui.enableRemoteImages}
+      components={ui.markdownComponents}
     >
       {text}
     </Markdown>
@@ -704,11 +749,9 @@ function ErrorCard({
 function bubbleVariantForRole(
   role: Role,
   status: ChatMessage["status"],
-): "default" | "secondary" | "muted" | "destructive" {
+): "plain" | "muted" | "destructive" {
   if (status === "error") return "destructive";
-  if (role === "user") return "default";
-  if (role === "assistant") return "secondary";
-  return "muted";
+  return role === "tool" ? "muted" : "plain";
 }
 
 function AvatarFor({ role }: { role: Role }) {

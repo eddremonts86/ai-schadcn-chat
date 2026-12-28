@@ -54,6 +54,9 @@ export interface ChatContextValue {
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
+const ChatSettingsContext = createContext<ChatSettingsValue | null>(null);
+
+export type ChatSettingsValue = Omit<ChatContextValue, "messages" | "isStreaming">;
 
 export interface ChatProviderProps {
   config: ChatConfig;
@@ -186,13 +189,13 @@ export function ChatProvider(props: ChatProviderProps): ReactNode {
     [],
   );
 
-  const value = useMemo<ChatContextValue>(
+  // Everything except the messages. It keeps its identity while a reply
+  // streams, so what reads it does not re-render on every token.
+  const settings = useMemo<ChatSettingsValue>(
     () => ({
       engine: engineRef.current!,
       config,
       updateConfig,
-      messages,
-      isStreaming,
       conversationId,
       setConversationId,
       send,
@@ -210,8 +213,6 @@ export function ChatProvider(props: ChatProviderProps): ReactNode {
     }),
     [
       config,
-      messages,
-      isStreaming,
       conversationId,
       updateConfig,
       setConversationId,
@@ -230,7 +231,33 @@ export function ChatProvider(props: ChatProviderProps): ReactNode {
     ],
   );
 
-  return <ChatContext.Provider value={value}>{props.children}</ChatContext.Provider>;
+  const value = useMemo<ChatContextValue>(
+    () => ({ ...settings, messages, isStreaming }),
+    [settings, messages, isStreaming],
+  );
+
+  return (
+    <ChatSettingsContext.Provider value={settings}>
+      <ChatContext.Provider value={value}>{props.children}</ChatContext.Provider>
+    </ChatSettingsContext.Provider>
+  );
+}
+
+/**
+ * `useChat()` without `messages` and `isStreaming`. Use it in components that
+ * do not show the messages, so a streaming reply does not re-render them.
+ */
+export function useChatSettings(): ChatSettingsValue {
+  const value = useContext(ChatSettingsContext);
+  if (!value) {
+    throw new Error("useChatSettings must be used inside <ChatProvider>");
+  }
+  return value;
+}
+
+/** Variant of useChatSettings that returns null outside a provider. */
+export function useOptionalChatSettings(): ChatSettingsValue | null {
+  return useContext(ChatSettingsContext);
 }
 
 /**

@@ -27,9 +27,10 @@ import {
   Send,
   Settings2,
   Square,
-  X,
 } from "lucide-react";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -50,7 +51,6 @@ import {
   profileToConfig,
   setActiveProviderId,
 } from "../../lib/providers.js";
-import { ProviderManager } from "./ProviderManager.js";
 import { Button } from "../ui/button.js";
 import { Input, Textarea } from "../ui/input.js";
 import {
@@ -78,6 +78,11 @@ import type {
   ProviderProfile,
 } from "../../types/chat.js";
 import { cn } from "../../lib/utils.js";
+
+/** Loaded the first time it is opened. */
+const ProviderManager = lazy(() =>
+  import("./ProviderManager.js").then((m) => ({ default: m.ProviderManager })),
+);
 
 export interface MessageInputProps {
   /** Optional headless submit handler. When omitted, the input calls
@@ -185,6 +190,7 @@ export function MessageInput(props: MessageInputProps) {
   });
 
   const [providerMgrOpen, setProviderMgrOpen] = useState(false);
+  const [providerMgrLoaded, setProviderMgrLoaded] = useState(false);
   const [providerMgrCreate, setProviderMgrCreate] = useState(false);
   const [activeProviderId, setActiveProvider] = useState<string | null>(() =>
     getActiveProviderId(),
@@ -310,6 +316,7 @@ export function MessageInput(props: MessageInputProps) {
 
   const openProviderMgr = (create: boolean) => {
     setProviderMgrCreate(create);
+    setProviderMgrLoaded(true);
     setProviderMgrOpen(true);
   };
 
@@ -331,8 +338,7 @@ export function MessageInput(props: MessageInputProps) {
       <div
         className={cn(
           "mx-auto w-full max-w-3xl rounded-2xl border bg-card/80 p-2 backdrop-blur-xl transition-[box-shadow,border-color] duration-200",
-          "border-border/70 shadow-[0_2px_8px_-4px_oklch(var(--foreground)/0.1)]",
-          "focus-within:border-primary/50 focus-within:shadow-[0_0_0_1px_oklch(var(--primary)/0.35),0_10px_30px_-12px_oklch(var(--glow)/0.5)]",
+          "chat-composer border-border/70",
           dragOver && "border-primary/60 ring-2 ring-primary/30",
           contentClassName,
         )}
@@ -477,7 +483,7 @@ export function MessageInput(props: MessageInputProps) {
         </div>
       </div>
 
-      <p className={cn("mx-auto mt-2 max-w-3xl px-1 text-center text-[11px] text-muted-foreground/70", contentClassName)}>
+      <p className={cn("mx-auto mt-2 max-w-3xl px-1 text-center text-[11px] text-muted-foreground", contentClassName)}>
         {l.inputHint.split(/(\{enter\}|\{shiftEnter\})/).map((part, i) =>
           part === "{enter}" || part === "{shiftEnter}" ? (
             <kbd
@@ -508,13 +514,17 @@ export function MessageInput(props: MessageInputProps) {
         </div>
       )}
 
-      <ProviderManager
-        open={providerMgrOpen}
-        onOpenChange={setProviderMgrOpen}
-        activeProviderId={activeProviderId}
-        onApply={(p) => applyProvider(p)}
-        startInCreate={providerMgrCreate}
-      />
+      {providerMgrLoaded && (
+        <Suspense fallback={null}>
+          <ProviderManager
+            open={providerMgrOpen}
+            onOpenChange={setProviderMgrOpen}
+            activeProviderId={activeProviderId}
+            onApply={(p) => applyProvider(p)}
+            startInCreate={providerMgrCreate}
+          />
+        </Suspense>
+      )}
     </form>
   );
 }
@@ -622,7 +632,7 @@ function ModelSwitcher({
           <ChevronDown className="size-3 opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" aria-label={l.selectModel} className="w-80 p-0">
         <div className="border-b p-2">
           <Input
             type="text"
@@ -645,7 +655,7 @@ function ModelSwitcher({
                   <span className="text-sm leading-none">{provider.icon}</span>
                   {provider.name}
                   {!provider.apiKey && provider.kind !== "chrome-builtin" && (
-                    <span className="rounded bg-muted px-1 text-[8px] normal-case text-muted-foreground/70">
+                    <span className="rounded bg-muted px-1 text-[8px] normal-case text-muted-foreground">
                       {l.noKey}
                     </span>
                   )}
@@ -653,14 +663,14 @@ function ModelSwitcher({
                     (localStatus[provider.id] === "up" ? (
                       <span
                         title={l.localServerTooltip}
-                        className="rounded bg-emerald-500/15 px-1 text-[8px] normal-case text-emerald-500/90"
+                        className="rounded bg-muted px-1 text-[8px] normal-case text-[color:var(--chat-success)]"
                       >
                         {l.localServer}
                       </span>
                     ) : (
                       <span
                         title={l.offlineServerTooltip}
-                        className="rounded bg-amber-500/15 px-1 text-[8px] normal-case text-amber-500/90"
+                        className="rounded bg-muted px-1 text-[8px] normal-case text-[color:var(--chat-warning)]"
                       >
                         {l.offlineServer}
                       </span>

@@ -80,9 +80,6 @@ export function buildCodingBuddyConfig(): ChatConfig {
       // enableVoiceInput defaults to false — microphone is opt-in to avoid
       // prompting for permissions the user never asked for.
       enableVoiceInput: false,
-      // enableMdx is off by default; consumers can flip it on if they need
-      // MDX rendering, but plain markdown covers the common case.
-      enableMdx: false,
     },
     documents: [
       {

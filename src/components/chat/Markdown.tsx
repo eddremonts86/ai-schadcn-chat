@@ -5,10 +5,10 @@
  *
  * Pipeline: react-markdown + remark-gfm (tables/strikethrough/autolinks) +
  * rehype-raw (inline HTML) + rehype-sanitize (allowed elements/attributes) +
- * rehype-highlight (highlight.js token classes, themed in globals.css). The
- * order matters: sanitize must follow raw, and highlight must follow sanitize
- * so its token classes are kept. The renderer is memoized so re-renders during
- * streaming only re-parse when the text actually changes.
+ * rehypeCodeBlocks (highlight.js token classes, themed by the app). The order
+ * matters: sanitize must follow raw, and highlighting must follow sanitize so
+ * its token classes are kept. The renderer is memoized, and parsing is deferred
+ * so a very long reply does not block typing or scrolling while it streams.
  *
  * Styling: when `typeset` is set, the container gets `typeset` + the chosen
  * preset class + CSS variables for any rhythm overrides. When omitted or
@@ -17,14 +17,15 @@
  * apply — Tailwind utilities win specificity over typeset's `:where()` rules.
  */
 import { Check, Copy } from "lucide-react";
-import { memo, useState, type CSSProperties, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
-import rehypeHighlight from "rehype-highlight";
+import { memo, useDeferredValue, useState, type CSSProperties, type ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Button } from "../ui/button.js";
 import { useLabels } from "../../hooks/useLabels.js";
+import { rehypeCodeBlocks } from "../../lib/highlight.js";
+import { rehypeRemoteImagesToLinks } from "../../lib/remote-images.js";
 import { cn } from "../../lib/utils.js";
 import type { TypesetConfig } from "../../types/chat.js";
 
@@ -45,11 +46,11 @@ function CopyButton({ getText }: { getText: () => string }) {
           /* ignore */
         }
       }}
-      className="h-7 gap-1.5 px-2 text-[11px] font-medium text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+      className="h-7 gap-1.5 px-2 text-[11px] font-medium text-white/70 hover:bg-white/10 hover:text-white"
     >
       {copied ? (
         <>
-          <Check className="size-3 text-success" /> {l.copied}
+          <Check className="size-3" /> {l.copied}
         </>
       ) : (
         <>
@@ -99,6 +100,13 @@ export interface MarkdownProps {
    * true. Consumers wire this from `config.ui.enableCopyButtons`.
    */
   enableCopyButtons?: boolean;
+  /**
+   * When false, images on other sites show as links instead of loading.
+   * Defaults to true. Wired from `config.ui.enableRemoteImages`.
+   */
+  enableRemoteImages?: boolean;
+  /** Your own components, merged over the defaults. Wired from `config.ui.markdownComponents`. */
+  components?: Components;
 }
 
 /**
@@ -133,25 +141,25 @@ export const Markdown = memo(function Markdown({
   typeset,
   enableCodeHighlight = true,
   enableCopyButtons = true,
+  enableRemoteImages = true,
+  components,
 }: MarkdownProps) {
   const containerClass = typesetClassName(typeset);
   const containerStyle = typesetInlineStyle(typeset);
-  // rehypePlugins: omit `rehype-highlight` when `enableCodeHighlight` is off.
-// react-markdown's Pluggable[] type is `[Plugin, ...params]`; we cast so we
-// can branch at runtime without TypeScript narrowing the array shape.
-const rehypePlugins = (
-  enableCodeHighlight
-    ? [rehypeRaw, rehypeSanitize, [rehypeHighlight, { detect: true, ignoreMissing: true }]]
-    : [rehypeRaw, rehypeSanitize]
-) as Parameters<typeof ReactMarkdown>[0]["rehypePlugins"];
+  const source = useDeferredValue(children);
   return (
     <div
       className={cn(containerClass, className)}
       style={containerStyle}
     >
       <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={rehypePlugins}
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[
+          rehypeRaw,
+          rehypeSanitize,
+          ...(enableRemoteImages ? [] : [rehypeRemoteImagesToLinks]),
+          [rehypeCodeBlocks, { highlight: enableCodeHighlight }],
+        ]}
         components={{
           p: ({ children }) => <p className="my-2.5">{children}</p>,
           a: ({ children, href }) => (
@@ -165,9 +173,8 @@ const rehypePlugins = (
             </a>
           ),
           img: ({ src, alt }) => (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={typeof src === "string" ? src : undefined}
+              src={src}
               alt={alt ?? ""}
               loading="lazy"
               className="my-2 h-auto max-h-80 max-w-full rounded-xl border border-border object-contain"
@@ -224,7 +231,7 @@ const rehypePlugins = (
             </td>
           ),
           code: ({ className: cls, children, ...props }) => {
-            const isBlock = /language-/.test(cls ?? "");
+            const isBlock = /\bhljs\b/.test(cls ?? "");
             if (!isBlock) {
               return (
                 <code
@@ -244,24 +251,25 @@ const rehypePlugins = (
           pre: ({ children }) => {
             const lang = extractLang(children);
             return (
-              <div className="group/code my-3 overflow-hidden rounded-xl border border-border bg-[oklch(0.16_0.02_285)] shadow-sm">
+              <div className="group/code my-3 overflow-hidden rounded-xl border border-border bg-[var(--chat-code-bg)] shadow-sm">
                 <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-3 py-1.5">
-                  <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-white/50">
+                  <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-white/70">
                     {lang || <CodeLabel />}
                   </span>
                   {enableCopyButtons && (
                     <CopyButton getText={() => nodeToText(children)} />
                   )}
                 </div>
-                <pre className="overflow-x-auto px-4 py-3 text-[0.8125rem] leading-relaxed text-white/90 [&_code]:bg-transparent [&_code]:p-0">
+                <pre className="overflow-x-auto px-4 py-3 text-[0.8125rem] leading-relaxed text-[color:var(--chat-code-fg)] [&_code]:bg-transparent [&_code]:p-0">
                   {children}
                 </pre>
               </div>
             );
           },
+          ...components,
         }}
       >
-        {children}
+        {source}
       </ReactMarkdown>
     </div>
   );

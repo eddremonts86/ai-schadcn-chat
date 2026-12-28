@@ -31,6 +31,8 @@ const bubbleVariants = cva(
   {
     variants: {
       variant: {
+        /** No colours: the content brings its own surface. */
+        plain: "",
         default:
           "*:data-[slot=bubble-content]:bg-primary *:data-[slot=bubble-content]:text-primary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/80",
         secondary:

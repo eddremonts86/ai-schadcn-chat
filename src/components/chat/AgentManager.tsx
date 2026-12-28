@@ -23,7 +23,7 @@ import {
 } from "../ui/dialog.js";
 import { Button } from "../ui/button.js";
 import { Input, Textarea } from "../ui/input.js";
-import { Label } from "../ui/label.js";
+import { Field } from "../ui/field.js";
 import {
   Select,
   SelectContent,
@@ -243,7 +243,7 @@ function ListView({
                   </span>
                 )}
               </Button>
-              <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/agent:opacity-100 focus-within:opacity-100">
+              <div className="flex shrink-0 items-center gap-0.5 [@media(hover:hover)]:opacity-0 transition-opacity group-hover/agent:opacity-100 focus-within:opacity-100">
                 <IconBtn label={l.duplicate} onClick={() => onDuplicate(a.id)}>
                   <Copy className="size-3.5" />
                 </IconBtn>
@@ -383,28 +383,6 @@ function EditView({
         </Button>
       </DialogFooter>
     </>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  className,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("space-y-1.5", className)}>
-      <Label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        {label}
-        {hint && <span className="text-muted-foreground/60">· {hint}</span>}
-      </Label>
-      {children}
-    </div>
   );
 }
 

@@ -17,8 +17,8 @@ import {
   Trash2,
   Wrench,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { useChat } from "../../hooks/useChat.js";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useChat, useChatSettings } from "../../hooks/useChat.js";
 import { localizeAgent, useLabels } from "../../hooks/useLabels.js";
 import {
   getActiveAgentId,
@@ -40,23 +40,28 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "../ui/tooltip.js";
-import { AgentManager } from "./AgentManager.js";
 import { ThemeToggle } from "./ThemeToggle.js";
 import { cn } from "../../lib/utils.js";
 import type { Agent, PromptDocument } from "../../types/chat.js";
+
+/** Loaded the first time it is opened. */
+const AgentManager = lazy(() =>
+  import("./AgentManager.js").then((m) => ({ default: m.AgentManager })),
+);
 
 export interface ChatHeaderProps {
   className?: string;
 }
 
 export function ChatHeader({ className }: ChatHeaderProps) {
-  const chat = useChat();
+  const chat = useChatSettings();
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
   const l = useLabels();
   const [agentsOpen, setAgentsOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [managerLoaded, setManagerLoaded] = useState(false);
   const [managerCreate, setManagerCreate] = useState(false);
   const [activeAgentId, setActiveAgent] = useState<string | null>(() =>
     getActiveAgentId(),
@@ -132,6 +137,7 @@ export function ChatHeader({ className }: ChatHeaderProps) {
 
   const openManager = (create: boolean) => {
     setManagerCreate(create);
+    setManagerLoaded(true);
     setManagerOpen(true);
     setAgentsOpen(false);
   };
@@ -169,7 +175,6 @@ export function ChatHeader({ className }: ChatHeaderProps) {
   ];
 
   const docCount = cfg.documents?.length ?? 0;
-  const conversations = chat.listConversationsMeta();
 
   return (
     <header
@@ -191,7 +196,7 @@ export function ChatHeader({ className }: ChatHeaderProps) {
             {ui.title ?? l.defaultTitle}
           </p>
           <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-            <span className="inline-block size-1.5 shrink-0 rounded-full bg-success shadow-[0_0_6px_currentColor]" />
+            <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--chat-success)]" />
             <span className="truncate">
               {ui.subtitle ?? (cfg.model.label || cfg.model.id || l.ready)}
             </span>
@@ -358,91 +363,16 @@ export function ChatHeader({ className }: ChatHeaderProps) {
             <DropdownMenuContent align="end" className="w-72">
               <DropdownMenuLabel>{l.conversationHistory}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {conversations.length === 0 ? (
-                <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                  {l.noConversations}
-                  <br />
-                  {l.noConversationsHint}
-                </p>
-              ) : (
-                <div className="max-h-72 overflow-y-auto">
-                  {conversations.map((c) => {
-                    const active = c.id === chat.conversationId;
-                    return (
-                      <div
-                        key={c.id}
-                        className={cn(
-                          "group/conv flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
-                          active ? "bg-accent" : "hover:bg-accent/60",
-                        )}
-                      >
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => chat.setConversationId(c.id)}
-                          className="h-auto min-w-0 flex-1 justify-start gap-2 p-0 text-left font-normal hover:bg-transparent"
-                        >
-                          {active ? (
-                            <Check className="size-3.5 shrink-0 text-primary" />
-                          ) : (
-                            <span className="size-3.5 shrink-0" />
-                          )}
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">
-                              {c.title || l.newChat}
-                            </span>
-                            <span className="block truncate text-[11px] text-muted-foreground">
-                              {l.messageCount(c.messageCount)}
-                              {c.updatedAt
-                                ? ` · ${relativeTime(c.updatedAt, ui.locale)}`
-                                : ""}
-                            </span>
-                          </span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={l.deleteConversation}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            chat.deleteConversation(c.id);
-                          }}
-                          className="size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/10 hover:text-destructive group-hover/conv:opacity-100"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <ConversationList />
             </DropdownMenuContent>
           </DropdownMenu>
         )}
 
-        <ThemeToggle className="rounded-lg text-muted-foreground hover:text-foreground" />
-
-        {/* Tool-calls badge. Reads from the engine via getActiveToolCallCount()
-            (defaults to 0 today). The badge only renders when the count is
-            non-zero so the header stays quiet for chat configs that don't
-            use tool calls at all. */}
-        {showToolCalls && chat.getActiveToolCallCount() > 0 && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div
-                className="inline-flex h-7 items-center gap-1 rounded-lg border border-border/60 bg-card/60 px-2 text-xs font-medium text-muted-foreground"
-                aria-label={l.toolCallsInProgress(chat.getActiveToolCallCount())}
-              >
-                <Wrench className="size-3.5 animate-pulse" />
-                <span className="font-mono">{chat.getActiveToolCallCount()}</span>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>
-              {l.toolCallsInProgress(chat.getActiveToolCallCount())}
-            </TooltipContent>
-          </Tooltip>
+        {(ui.showThemeToggle ?? (ui.theme ?? "system") === "system") && (
+          <ThemeToggle className="rounded-lg text-muted-foreground hover:text-foreground" />
         )}
+
+        {showToolCalls && <ToolCallsBadge />}
 
         {/* Overflow */}
         <DropdownMenu>
@@ -473,14 +403,107 @@ export function ChatHeader({ className }: ChatHeaderProps) {
         </DropdownMenu>
       </div>
 
-      <AgentManager
-        open={managerOpen}
-        onOpenChange={setManagerOpen}
-        activeAgentId={activeAgent?.id ?? null}
-        onApply={applyAgent}
-        startInCreate={managerCreate}
-      />
+      {managerLoaded && (
+        <Suspense fallback={null}>
+          <AgentManager
+            open={managerOpen}
+            onOpenChange={setManagerOpen}
+            activeAgentId={activeAgent?.id ?? null}
+            onApply={applyAgent}
+            startInCreate={managerCreate}
+          />
+        </Suspense>
+      )}
     </header>
+  );
+}
+
+/** Mounted only while the menu is open: it reads every stored conversation. */
+function ConversationList() {
+  const chat = useChat();
+  const l = useLabels();
+  const conversations = chat.listConversationsMeta();
+  return conversations.length === 0 ? (
+      <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+        {l.noConversations}
+        <br />
+        {l.noConversationsHint}
+      </p>
+    ) : (
+      <div className="max-h-72 overflow-y-auto">
+        {conversations.map((c) => {
+          const active = c.id === chat.conversationId;
+          return (
+            <div
+              key={c.id}
+              className={cn(
+                "group/conv flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
+                active ? "bg-accent" : "hover:bg-accent/60",
+              )}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => chat.setConversationId(c.id)}
+                className="h-auto min-w-0 flex-1 justify-start gap-2 p-0 text-left font-normal hover:bg-transparent"
+              >
+                {active ? (
+                  <Check className="size-3.5 shrink-0 text-primary" />
+                ) : (
+                  <span className="size-3.5 shrink-0" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {c.title || l.newChat}
+                  </span>
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {l.messageCount(c.messageCount)}
+                    {c.updatedAt
+                      ? ` · ${relativeTime(c.updatedAt, chat.config.ui?.locale)}`
+                      : ""}
+                  </span>
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={l.deleteConversation}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  chat.deleteConversation(c.id);
+                }}
+                className="size-7 shrink-0 text-muted-foreground [@media(hover:hover)]:opacity-0 transition-opacity focus-visible:opacity-100 hover:bg-foreground/10 hover:text-destructive group-hover/conv:opacity-100"
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    );
+}
+
+/** Hidden at zero, so the header stays quiet for chats that do not use tools. */
+function ToolCallsBadge() {
+  const count = useChat().getActiveToolCallCount();
+  const l = useLabels();
+  if (count === 0) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div
+          className="inline-flex h-7 items-center gap-1 rounded-lg border border-border/60 bg-card/60 px-2 text-xs font-medium text-muted-foreground"
+          aria-label={l.toolCallsInProgress(count)}
+        >
+          <Wrench className="size-3.5 animate-pulse" />
+          <span className="font-mono">{count}</span>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>
+        {l.toolCallsInProgress(count)}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

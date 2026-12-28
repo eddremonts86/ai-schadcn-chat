@@ -67,7 +67,7 @@ describe.each([
     expect(labels.inputHint).toContain("{shiftEnter}");
   });
 
-  it("leave no English in the panel, the menus or the agent dialog", () => {
+  it("leave no English in the panel, the menus or the agent dialog", async () => {
     render(<ChatPanel config={makeConfig({ labels })} />);
     const english = englishOnly(labels);
     const leftovers = () => visibleTexts().filter((t) => english.has(t));
@@ -83,7 +83,7 @@ describe.each([
 
     openMenu(labels.more);
     fireEvent.click(screen.getByRole("menuitem", { name: labels.manageAgents }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(leftovers()).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: labels.newAgent }));
@@ -120,11 +120,11 @@ describe("changing ui at runtime", () => {
     expect(screen.getByRole("button", { name: labelsEn.newChat })).toBeInTheDocument();
   });
 
-  it("translates the built-in agent that is in use", () => {
+  it("translates the built-in agent that is in use", async () => {
     const { rerender } = render(app({}));
     fireEvent.keyDown(screen.getByRole("button", { name: labelsEn.more }), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: labelsEn.manageAgents }));
-    fireEvent.click(screen.getByText(labelsEn.agentCoderName));
+    fireEvent.click(await screen.findByText(labelsEn.agentCoderName));
     expect(chat.config.ui?.title).toBe(labelsEn.agentCoderName);
 
     rerender(app({ labels: labelsDa }));

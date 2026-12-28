@@ -25,6 +25,30 @@ describe("Markdown", () => {
     expect(root.querySelector(".hljs-keyword")).toHaveTextContent("const");
   });
 
+  it.each([
+    ["bash", "echo hi # note", ".hljs-comment"],
+    ["python", 'print("hi")', ".hljs-string"],
+    ["json", '{"a": 1}', ".hljs-number"],
+    ["tsx", "const a = <b />;", ".hljs-keyword"],
+    ["sql", "SELECT 1", ".hljs-keyword"],
+    ["yml", "a: 1 # note", ".hljs-comment"],
+  ])("highlights %s and keeps the code as written", (lang, code, token) => {
+    const root = renderMarkdown(`\`\`\`${lang}\n${code}\n\`\`\``);
+    expect(root.querySelector(token)).toBeInTheDocument();
+    expect(root.querySelector("pre")?.textContent?.trim()).toBe(code);
+  });
+
+  it.each([
+    ["no language", "```\n<b>a</b>\n```", true],
+    ["an unknown language", "```nope\n<b>a</b>\n```", true],
+    ["highlighting off", "```ts\n<b>a</b>\n```", false],
+  ])("shows a block with %s as plain code", (_name, source, highlight) => {
+    const root = renderMarkdown(source, highlight);
+    expect(root.querySelector("pre code.hljs")).toHaveTextContent("<b>a</b>");
+    expect(root.querySelector("pre code span")).toBeNull();
+    expect(root.querySelector("pre code")).not.toHaveClass("border");
+  });
+
   it("renders formatting HTML", () => {
     const root = renderMarkdown(
       "Press <kbd>K</kbd>, H<sub>2</sub>O\n\n<details><summary>More</summary>Body</details>",

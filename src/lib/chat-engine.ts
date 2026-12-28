@@ -3,7 +3,6 @@ import type {
   ChatConfig,
   ChatError,
   ChatMessage,
-  ChatResponseChunk,
   ConversationMeta,
   ProviderAdapter,
   Role,
@@ -86,17 +85,12 @@ export class ChatEngine {
     return this.activeId;
   }
 
-  /**
-   * Return the count of in-flight tool calls for the active conversation.
-   *
-   * Default returns 0 because the engine does not yet expose tool-call
-   * activity tracking publicly — this method is the hook that any future
-   * tool-call plumbing can fill in. Consumers reading this in their UI
-   * (e.g. a header badge behind `ui.showToolCalls`) will get a sensible
-   * default until the engine wires real tool-call state.
-   */
+  /** How many tool calls are running in the active conversation. */
   public getActiveToolCallCount(): number {
-    return 0;
+    const messages = this.conversations.get(this.activeId)?.messages ?? [];
+    return messages
+      .flatMap((m) => m.toolCalls ?? [])
+      .filter((tc) => tc.status === "running").length;
   }
 
   public setActiveConversationId(id: string): void {
@@ -165,11 +159,21 @@ export class ChatEngine {
    */
   private snapshotCache: ChatMessage[] = [];
   private snapshotDirty = true;
+  /** Last copy handed out per message, so unchanged ones keep their identity. */
+  private messageCopies = new WeakMap<ChatMessage, ChatMessage>();
 
   public getMessagesSnapshot(): ChatMessage[] {
     if (this.snapshotDirty) {
       const msgs = this.conversations.get(this.activeId)?.messages;
-      this.snapshotCache = msgs ? [...msgs] : [];
+      // A streaming message is mutated in place. Copying only the messages that
+      // changed lets the UI skip every other one by comparing references.
+      this.snapshotCache = (msgs ?? []).map((m) => {
+        const previous = this.messageCopies.get(m);
+        if (previous && sameFields(previous, m)) return previous;
+        const copy = { ...m };
+        this.messageCopies.set(m, copy);
+        return copy;
+      });
       this.snapshotDirty = false;
     }
     return this.snapshotCache;
@@ -340,73 +344,59 @@ export class ChatEngine {
       status: "streaming",
     };
     conv.messages.push(assistantMsg);
+    // Before the first token: this is what shows the typing dots and Stop.
+    this.emit();
 
     const maxIter = 8;
     for (let iter = 0; iter < maxIter; iter++) {
       try {
-        const { toolCalls, finished, finalUsage, model } =
+        const { toolCalls, finalUsage, model } =
           await this.streamAssistantTurn(assistantMsg, conv);
 
-        if (toolCalls.length > 0 && this.config.tools?.length) {
+        if (toolCalls.length > 0) {
           assistantMsg.status = "complete";
-          // Materialize tool-call records on the assistant message.
-          assistantMsg.toolCalls = toolCalls.map((tc) => ({
-            id: tc.id,
-            name: tc.name,
-            arguments: tc.arguments,
-            status: tc.error ? ("error" as const) : ("complete" as const),
-            result: tc.result,
-            error: tc.error,
-          }));
-
-          // Execute each tool and append tool messages.
+          assistantMsg.completedAt = Date.now();
+          if (finalUsage) assistantMsg.usage = finalUsage;
+          if (model) assistantMsg.model = model;
+          // The results go right after the message that asked for them, which
+          // is the order the APIs require, and the next turn answers them all.
           for (const tc of toolCalls) {
-            const def = this.config.tools?.find((t) => t.name === tc.name);
-            const toolMsg: ChatMessage = {
+            conv.messages.push({
               id: uid("msg"),
               role: "tool",
               content: tc.error
                 ? `Error: ${tc.error}`
                 : typeof tc.result === "string"
-                ? tc.result
-                : JSON.stringify(tc.result ?? null),
+                  ? tc.result
+                  : JSON.stringify(tc.result ?? null),
               createdAt: Date.now(),
               status: "complete",
               toolCallId: tc.id,
               name: tc.name,
-            };
-            conv.messages.push(toolMsg);
-            this.emit();
-            this.persist();
-            // If a tool produced a result we want the assistant to react to,
-            // we let the next iteration append another assistant message.
-            // To support that, push a fresh assistant placeholder so the loop
-            // continues the conversation. We only do this when the tool
-            // returned a usable payload (no error) AND there are still
-            // iterations left.
-            if (!tc.error && iter < maxIter - 1) {
-              assistantId;
-              assistantMsg = {
-                id: uid("msg"),
-                role: "assistant",
-                content: "",
-                createdAt: Date.now(),
-                status: "streaming",
-              };
-              conv.messages.push(assistantMsg);
-            }
+            });
           }
-          if (!finished) continue;
-          break;
+          if (iter < maxIter - 1) {
+            assistantMsg = {
+              id: uid("msg"),
+              role: "assistant",
+              content: "",
+              createdAt: Date.now(),
+              status: "streaming",
+            };
+            conv.messages.push(assistantMsg);
+          }
+          this.emit();
+          this.persist();
+          continue;
         }
 
-        if (finished) {
-          assistantMsg.status = "complete";
-          assistantMsg.completedAt = Date.now();
-          if (finalUsage) assistantMsg.usage = finalUsage;
-          if (model) assistantMsg.model = model;
-          break;
-        }
+        // No calls left to answer, so the turn is over, also when the server
+        // closes the stream without a finish reason.
+        assistantMsg.status = "complete";
+        assistantMsg.completedAt = Date.now();
+        if (finalUsage) assistantMsg.usage = finalUsage;
+        if (model) assistantMsg.model = model;
+        break;
       } catch (err) {
         const ce = toChatError(err);
         assistantMsg.status = "error";
@@ -426,15 +416,13 @@ export class ChatEngine {
   /**
    * Streams one assistant message. Returns:
    * - toolCalls: tool_use / tool_calls chunks collected during the stream
-   * - finished: true if the API emitted a non-tool finish reason
    * - finalUsage / model: usage & model metadata when available
    */
   private async streamAssistantTurn(
     assistantMsg: ChatMessage,
     conv: ConversationState,
   ): Promise<{
-    toolCalls: Array<ToolCallRecord & { arguments: Record<string, unknown> }>;
-    finished: boolean;
+    toolCalls: ToolCallRecord[];
     finalUsage?: ChatMessage["usage"];
     model?: string;
   }> {
@@ -443,11 +431,10 @@ export class ChatEngine {
 
     const collected = new Map<
       string,
-      { id: string; name: string; arguments: Record<string, unknown> | string; raw: string }
+      { id: string; name: string; raw: string }
     >();
     let buffer = "";
     let reasoningBuffer = "";
-    let finishReason: ChatResponseChunk["finishReason"];
     let finalUsage: ChatMessage["usage"];
     let finalModel: string | undefined;
 
@@ -469,12 +456,10 @@ export class ChatEngine {
         // "Technical details". Writing it into the content as well showed it
         // twice, and left a bubble whose only content was "[error] ..." when
         // the failure arrived before any tokens.
-        finishReason = "error";
         break;
       }
       if (chunk.model) finalModel = chunk.model;
       if (chunk.usage) finalUsage = chunk.usage;
-      if (chunk.finishReason) finishReason = chunk.finishReason;
       if (chunk.delta) {
         if (!assistantMsg.startedAt) assistantMsg.startedAt = Date.now();
         if (chunk.delta.startsWith("\u0000think:")) {
@@ -490,12 +475,10 @@ export class ChatEngine {
         const tc = collected.get(chunk.toolCall.id) ?? {
           id: chunk.toolCall.id,
           name: chunk.toolCall.name,
-          arguments: "",
           raw: "",
         };
         if (chunk.toolCall.name) tc.name = chunk.toolCall.name;
         if (chunk.toolCall.arguments) tc.raw += chunk.toolCall.arguments;
-        tc.arguments = tc.raw;
         collected.set(chunk.toolCall.id, tc);
         this.emit();
       }
@@ -504,52 +487,66 @@ export class ChatEngine {
     // Persist incremental buffer onto the assistant message.
     assistantMsg.content = buffer;
 
-    // Materialize tool-call records.
-    const toolCalls: Array<ToolCallRecord & { arguments: Record<string, unknown> }> = [];
-    for (const tc of collected.values()) {
-      let parsedArgs: Record<string, unknown> = {};
-      if (typeof tc.raw === "string" && tc.raw.trim().length > 0) {
-        try {
-          parsedArgs = JSON.parse(tc.raw);
-        } catch {
-          parsedArgs = { raw: tc.raw };
-        }
-      }
-      const def = this.config.tools?.find((t) => t.name === tc.name);
-      let result: unknown;
-      let error: string | undefined;
-      if (def?.handler) {
-        try {
-          const handlerResult = await def.handler(parsedArgs, { conversationId: this.activeId });
-          result = handlerResult;
-        } catch (err) {
-          error = (err instanceof Error ? err.message : String(err)) || "Tool failed";
-        }
-      } else {
-        // No handler — surface a soft warning so the model can still react.
-        result = { ok: false, message: `No handler registered for tool "${tc.name}".` };
-      }
-      toolCalls.push({
-        id: tc.id,
-        name: tc.name,
-        arguments: parsedArgs,
-        status: error ? ("error" as const) : ("complete" as const),
-        result,
-        error,
-      });
-    }
-
     if (lastError) throw lastError;
 
-    const finished = finishReason === "stop" || finishReason === "length" || finishReason === "content_filter";
-    const hasToolCalls = toolCalls.length > 0;
-    return { toolCalls, finished: finished && !hasToolCalls, finalUsage, model: finalModel };
+    const toolCalls: ToolCallRecord[] = [...collected.values()].map((tc) => ({
+      id: tc.id,
+      name: tc.name,
+      arguments: parseToolArguments(tc.raw),
+      status: "running",
+    }));
+    // A new array each time, so the UI sees every change of status.
+    const publish = () => {
+      assistantMsg.toolCalls = [...toolCalls];
+      this.emit();
+    };
+    if (toolCalls.length > 0) publish();
+    for (const [i, tc] of toolCalls.entries()) {
+      toolCalls[i] = { ...tc, ...(await this.runTool(tc)) };
+      publish();
+    }
+
+    return { toolCalls, finalUsage, model: finalModel };
+  }
+
+  private async runTool(
+    tc: ToolCallRecord,
+  ): Promise<Pick<ToolCallRecord, "status" | "result" | "error">> {
+    const handler = this.config.tools?.find((t) => t.name === tc.name)?.handler;
+    if (!handler) {
+      // Not an error: the model can still react to it.
+      const message = `No handler registered for tool "${tc.name}".`;
+      return { status: "complete", result: { ok: false, message } };
+    }
+    try {
+      const result = await handler(tc.arguments, { conversationId: this.activeId });
+      return { status: "complete", result };
+    } catch (err) {
+      const error = (err instanceof Error ? err.message : String(err)) || "Tool failed";
+      return { status: "error", error };
+    }
+  }
+}
+
+function parseToolArguments(raw: string): Record<string, unknown> {
+  if (!raw.trim()) return {};
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return { raw };
   }
 }
 
 interface ConversationState {
   id: string;
   messages: ChatMessage[];
+}
+
+function sameFields(a: ChatMessage, b: ChatMessage): boolean {
+  const keys = Object.keys(b) as (keyof ChatMessage)[];
+  return (
+    keys.length === Object.keys(a).length && keys.every((k) => Object.is(a[k], b[k]))
+  );
 }
 
 function truncate(text: string, max: number): string {

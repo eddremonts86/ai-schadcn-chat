@@ -1,7 +1,9 @@
 // Core types for the ai-schadcn-chat package.
-// Kept framework-agnostic (no React imports here) so they can be re-used
-// in any runtime: SSR, edge, test stubs, or future worker-based providers.
+// Type-only imports: nothing here pulls React into the runtime, so the engine
+// still works in SSR, edge or test stubs.
 
+import type { ReactNode } from "react";
+import type { Components } from "react-markdown";
 import type { ChatLabels } from "../labels/en.js";
 
 export type Role = "system" | "user" | "assistant" | "tool";
@@ -45,7 +47,7 @@ export interface ModelDescriptor {
   id: string;
   /** Display label shown in the UI. Defaults to id. */
   label?: string;
-  /** Context window in tokens (used by the UI to warn when the conversation gets close to the limit). */
+  /** Context window in tokens. Informative: `ChatConfig.maxContextTokens` is the limit the engine applies. */
   contextWindow?: number;
   /** True for models that can read images / pdf attachments. */
   vision?: boolean;
@@ -177,7 +179,8 @@ export interface UiConfig {
   title?: string;
   subtitle?: string;
   placeholder?: string;
-  emptyState?: ReactNodeLike;
+  /** Replaces the welcome screen of an empty chat. */
+  emptyState?: ReactNode;
   /**
    * Markdown styling preset + overrides from [shadcn/typeset](https://ui.shadcn.com/docs/typeset).
    * When set, the assistant's markdown renders through `.typeset` with the chosen preset
@@ -201,12 +204,20 @@ export interface UiConfig {
   showModelSelector?: boolean;
   showDocumentPicker?: boolean;
   showToolCalls?: boolean;
+  /** Tokens and tokens per second under each reply. Defaults to true. */
   showTokenCount?: boolean;
   showTimestamps?: boolean;
   enableFileUpload?: boolean;
   enableVoiceInput?: boolean;
+  /** Render replies as Markdown. When false they show as plain text. Defaults to true. */
   enableMarkdown?: boolean;
-  enableMdx?: boolean;
+  /**
+   * Load images that replies link to on other sites. When false they show as
+   * links, so nothing is requested until the reader opens one. Defaults to true.
+   */
+  enableRemoteImages?: boolean;
+  /** Your own components for Markdown elements, e.g. `{ a: MyLink }`. Define it outside the component. */
+  markdownComponents?: Components;
   enableCodeHighlight?: boolean;
   enableCopyButtons?: boolean;
   enableMessageActions?: boolean;
@@ -218,24 +229,42 @@ export interface UiConfig {
    * overflow menu.
    */
   enableEditAndResend?: boolean;
-  enableEdit?: boolean;
   maxFileSizeMb?: number;
   acceptedFileTypes?: string[];
+  /**
+   * "system" (default) follows the page. "dark" and "light" fix the panel by
+   * putting that class on it, so they use the tokens your CSS defines under
+   * `.dark` and `.light`. Menus and dialogs keep the theme of the page.
+   */
   theme?: "light" | "dark" | "system";
+  /** Light/dark switch in the header, which changes the whole page. Defaults to true, or false when `theme` is fixed. */
+  showThemeToggle?: boolean;
+  /** Any CSS color. Replaces `--primary` inside the panel. */
   accentColor?: string;
   fontFamily?: string;
+  /** Space between messages and inside the bubbles. Defaults to "comfortable". */
   density?: "compact" | "comfortable" | "spacious";
-  layout?: "panel" | "floating" | "fullpage";
+  // The options below have a matching `ChatPanel` prop, which wins over them.
+  layout?: ChatLayout;
+  /** Number = pixels, string = any CSS length. */
   height?: number | string;
+  /** Number = pixels, string = any CSS length. */
   width?: number | string;
-  position?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
+  /** Corner of the `floating` layout. Defaults to "bottom-right". */
+  position?: ChatPosition;
   className?: string;
-  renderMessage?: (msg: ChatMessage) => ReactNodeLike;
-  renderHeader?: () => ReactNodeLike;
-  renderFooter?: () => ReactNodeLike;
+  /**
+   * Replaces the render of each message. Call `defaultRender()` for the ones
+   * you want to keep or wrap. Define it outside the component.
+   */
+  renderMessage?: (message: ChatMessage, defaultRender: () => ReactNode) => ReactNode;
+  renderHeader?: () => ReactNode;
+  /** Rendered above the composer. */
+  renderFooter?: () => ReactNode;
 }
 
-export type ReactNodeLike = unknown;
+export type ChatLayout = "panel" | "floating" | "fullpage";
+export type ChatPosition = "bottom-right" | "bottom-left" | "top-right" | "top-left";
 
 export type MessageStatus =
   | "pending"

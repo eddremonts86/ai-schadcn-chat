@@ -24,7 +24,7 @@ import {
 } from "../ui/dialog.js";
 import { Button } from "../ui/button.js";
 import { Input, Textarea } from "../ui/input.js";
-import { Label } from "../ui/label.js";
+import { Field } from "../ui/field.js";
 import {
   Select,
   SelectContent,
@@ -347,7 +347,7 @@ function EditView({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+    <p className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
       {children}
     </p>
   );
@@ -397,17 +397,17 @@ function ProviderRow({
           <span
             className={cn(
               "size-1.5 shrink-0 rounded-full",
-              p.apiKey ? "bg-success" : "bg-muted-foreground/40",
+              p.apiKey ? "bg-[var(--chat-success)]" : "bg-muted-foreground/40",
             )}
             title={p.apiKey ? l.apiKeySet : l.apiKeyMissing}
           />
           <span className="truncate font-mono">{hostLabel(p.baseUrl)}</span>
-          <span className="shrink-0 text-muted-foreground/60">
+          <span className="shrink-0">
             · {l.modelCount(p.models.length)}
           </span>
         </span>
       </Button>
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prov:opacity-100">
+      <div className="flex shrink-0 items-center gap-0.5 [@media(hover:hover)]:opacity-0 transition-opacity focus-within:opacity-100 group-hover/prov:opacity-100">
         <Button variant="ghost" size="icon-sm" aria-label={l.duplicate} onClick={() => onDuplicate(p.id)} className="text-muted-foreground hover:text-foreground">
           <Copy className="size-3.5" />
         </Button>
@@ -418,28 +418,6 @@ function ProviderRow({
           <Trash2 className="size-3.5" />
         </Button>
       </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  className,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("space-y-1.5", className)}>
-      <Label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        {label}
-        {hint && <span className="text-muted-foreground/60">· {hint}</span>}
-      </Label>
-      {children}
     </div>
   );
 }

@@ -1,19 +1,81 @@
 /*
- * The two surfaces the chat is built out of: the assistant's card and the
- * user's own bubble.
+ * The look of the chat that Tailwind utilities cannot express: surfaces,
+ * gradient, glow, animations, code colours and the `config.ui` appearance
+ * options.
  *
- * These used to live only in demo/src/globals.css, so every consumer other
- * than the demo rendered bubbles with no background, no border and no shadow —
- * the shape was right and nothing else was.
- *
- * Written with color-mix against complete color tokens (`--primary: oklch(...)`),
- * which is the shadcn v4 convention and therefore what consumers actually have.
- * The demo predates it and stores bare `L C H` triples; its own definitions come
- * later in its own stylesheet and keep winning there.
+ * Everything derives from the app's shadcn tokens, which must hold complete
+ * colours (`--primary: oklch(0.5 0.2 35)`), as shadcn/ui writes them for
+ * Tailwind 4. Set any variable of the first block in your own CSS to change it.
  */
+
+:root {
+  --chat-success: var(--success, oklch(0.48 0.11 150));
+  --chat-warning: var(--warning, oklch(0.5 0.11 65));
+  --chat-code-bg: oklch(0.18 0.01 285);
+  --chat-code-fg: oklch(0.92 0.01 285);
+}
+
+.dark {
+  --chat-success: var(--success, oklch(0.78 0.14 150));
+  --chat-warning: var(--warning, oklch(0.8 0.13 75));
+}
+
+/* --- Appearance options, set by ChatPanel on its root ------------------- */
+
+/*
+ * Tailwind 4 resolves `--color-*` on :root unless the theme is `inline`, so a
+ * token changed inside the panel (`accentColor`, `theme`) would not reach the
+ * utilities. Declaring them again here makes both setups work.
+ */
+[data-chat-panel] {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  color: var(--foreground);
+}
+
+[data-chat-panel][data-theme="light"] {
+  color-scheme: light;
+}
+[data-chat-panel][data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-density="compact"] {
+  --chat-gap: 0.5rem;
+  --chat-pad-x: 0.875rem;
+  --chat-pad-y: 0.5rem;
+}
+[data-density="spacious"] {
+  --chat-gap: 2rem;
+  --chat-pad-x: 1.5rem;
+  --chat-pad-y: 1.25rem;
+}
+
+/* --- Surfaces ----------------------------------------------------------- */
+
+:where(.app-mesh) {
+  background-color: var(--background);
+}
 
 .surface-elevated {
   background-color: var(--card);
+  color: var(--card-foreground);
   border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
   box-shadow:
     0 1px 2px color-mix(in oklch, var(--foreground) 4%, transparent),
@@ -22,23 +84,131 @@
 
 .surface-tinted {
   background-color: color-mix(in oklch, var(--primary) 10%, transparent);
+  color: var(--foreground);
   border: 1px solid color-mix(in oklch, var(--primary) 22%, transparent);
   box-shadow:
     0 1px 2px color-mix(in oklch, var(--foreground) 4%, transparent),
     0 12px 32px -14px color-mix(in oklch, var(--primary) 20%, transparent);
 }
 
+/* Black, not the accent: a light primary would glow on a dark page. */
 .dark .surface-elevated {
   border-color: color-mix(in oklch, white 8%, transparent);
   box-shadow:
     0 1px 2px color-mix(in oklch, black 40%, transparent),
-    0 16px 40px -16px color-mix(in oklch, var(--primary) 30%, transparent);
+    0 16px 40px -16px color-mix(in oklch, black 60%, transparent);
 }
 
 .dark .surface-tinted {
   background-color: color-mix(in oklch, var(--primary) 18%, transparent);
   border-color: color-mix(in oklch, var(--primary) 30%, transparent);
+  box-shadow: 0 1px 2px color-mix(in oklch, black 40%, transparent);
+}
+
+.chat-composer {
+  box-shadow: 0 2px 8px -4px color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+.chat-composer:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+
+.grad-primary {
+  background-image: linear-gradient(
+    135deg,
+    var(--primary),
+    var(--primary-2, color-mix(in oklab, var(--primary) 90%, black))
+  );
+}
+
+.glow-primary {
+  box-shadow: 0 6px 18px -8px color-mix(in oklch, var(--primary) 35%, transparent);
+}
+.glow-primary-strong {
   box-shadow:
-    0 1px 2px color-mix(in oklch, black 40%, transparent),
-    0 16px 40px -18px color-mix(in oklch, var(--primary) 35%, transparent);
+    0 0 0 1px color-mix(in oklch, var(--primary) 28%, transparent),
+    0 10px 30px -8px color-mix(in oklch, var(--primary) 45%, transparent);
+}
+
+/* --- Motion ------------------------------------------------------------- */
+
+@property --ring-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.ring-conic {
+  background: conic-gradient(
+    from var(--ring-angle, 0deg),
+    var(--primary),
+    transparent,
+    var(--primary)
+  );
+  animation: chat-ring-spin 2.4s linear infinite;
+}
+.animate-message-in {
+  animation: chat-message-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.chat-typing-dot {
+  animation: chat-typing-bounce 1.2s ease-in-out infinite;
+}
+
+@keyframes chat-ring-spin {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+@keyframes chat-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes chat-typing-bounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-conic,
+  .animate-message-in,
+  .chat-typing-dot {
+    animation: none;
+  }
+}
+
+/* --- Code colours, on the dark code block --------------------------------
+ * `:where()` keeps the specificity at zero, so a highlight.js theme of the app
+ * wins over these. */
+
+:where(.hljs) {
+  color: var(--chat-code-fg);
+}
+:where(.hljs-comment, .hljs-quote) {
+  color: oklch(0.68 0.02 285);
+  font-style: italic;
+}
+:where(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-name) {
+  color: oklch(0.78 0.16 320);
+}
+:where(.hljs-string, .hljs-regexp, .hljs-addition) {
+  color: oklch(0.82 0.15 150);
+}
+:where(.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-attr, .hljs-variable) {
+  color: oklch(0.84 0.13 70);
+}
+:where(.hljs-title, .hljs-section, .hljs-built_in, .hljs-link) {
+  color: oklch(0.82 0.15 250);
+}
+:where(.hljs-deletion) {
+  color: oklch(0.78 0.14 25);
 }

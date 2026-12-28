@@ -25,6 +25,7 @@ export default defineConfig({
     // swallows every "@edd_remonts/ai-schadcn-chat/<subpath>" import before the specific
     // entries below ever get a chance to match.
     alias: {
+      "@edd_remonts/ai-schadcn-chat/surfaces.css": resolve(pkgRoot, "src/styles/surfaces.css"),
       "@edd_remonts/ai-schadcn-chat/typeset.css": resolve(pkgRoot, "src/styles/typeset.css"),
       "@edd_remonts/ai-schadcn-chat/typeset-presets.css": resolve(pkgRoot, "src/styles/typeset-presets.css"),
       "@edd_remonts/ai-schadcn-chat/hooks": resolve(pkgRoot, "src/hooks/index.ts"),
@@ -73,13 +74,10 @@ export default defineConfig({
       "lucide-react",
       "lucide",
       "morphicons/react",
-      "sonner",
       "react-markdown",
       "remark-gfm",
-      "rehype-highlight",
       "rehype-raw",
       "rehype-sanitize",
-      "next-mdx-remote",
     ],
   },
 });
