@@ -41,11 +41,7 @@ export default defineConfig({
         "rehype-sanitize",
       ],
       output: {
-        globals: {
-          react: "React",
-          "react-dom": "ReactDOM",
-          "react/jsx-runtime": "jsxRuntime",
-        },
+        exports: "named",
         assetFileNames: (assetInfo) => {
           // Vite 5 called the bundled stylesheet style.css; Vite 8 names it
           // after the package. cssCodeSplit is false, so there is exactly one

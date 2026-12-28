@@ -18,13 +18,14 @@
  */
 import { Check, Copy } from "lucide-react";
 import { memo, useDeferredValue, useState, type CSSProperties, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Button } from "../ui/button.js";
 import { useLabels } from "../../hooks/useLabels.js";
 import { rehypeCodeBlocks } from "../../lib/highlight.js";
+import { rehypeRemoteImagesToLinks } from "../../lib/remote-images.js";
 import { cn } from "../../lib/utils.js";
 import type { TypesetConfig } from "../../types/chat.js";
 
@@ -99,6 +100,13 @@ export interface MarkdownProps {
    * true. Consumers wire this from `config.ui.enableCopyButtons`.
    */
   enableCopyButtons?: boolean;
+  /**
+   * When false, images on other sites show as links instead of loading.
+   * Defaults to true. Wired from `config.ui.enableRemoteImages`.
+   */
+  enableRemoteImages?: boolean;
+  /** Your own components, merged over the defaults. Wired from `config.ui.markdownComponents`. */
+  components?: Components;
 }
 
 /**
@@ -133,6 +141,8 @@ export const Markdown = memo(function Markdown({
   typeset,
   enableCodeHighlight = true,
   enableCopyButtons = true,
+  enableRemoteImages = true,
+  components,
 }: MarkdownProps) {
   const containerClass = typesetClassName(typeset);
   const containerStyle = typesetInlineStyle(typeset);
@@ -147,6 +157,7 @@ export const Markdown = memo(function Markdown({
         rehypePlugins={[
           rehypeRaw,
           rehypeSanitize,
+          ...(enableRemoteImages ? [] : [rehypeRemoteImagesToLinks]),
           [rehypeCodeBlocks, { highlight: enableCodeHighlight }],
         ]}
         components={{
@@ -162,9 +173,8 @@ export const Markdown = memo(function Markdown({
             </a>
           ),
           img: ({ src, alt }) => (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={typeof src === "string" ? src : undefined}
+              src={src}
               alt={alt ?? ""}
               loading="lazy"
               className="my-2 h-auto max-h-80 max-w-full rounded-xl border border-border object-contain"
@@ -256,6 +266,7 @@ export const Markdown = memo(function Markdown({
               </div>
             );
           },
+          ...components,
         }}
       >
         {source}

@@ -128,9 +128,11 @@ const MessageRow = memo(function MessageRow({
   isLast,
   isStreaming,
 }: MessageItemProps & { isLast: boolean }) {
+  const renderMessage = useChatSettings().config.ui?.renderMessage;
+  const item = <MessageItem message={message} isStreaming={isStreaming} />;
   return (
     <MessageScrollerItem id={message.id} scrollAnchor={isLast}>
-      <MessageItem message={message} isStreaming={isStreaming} />
+      {renderMessage ? renderMessage(message, () => item) : item}
     </MessageScrollerItem>
   );
 });
@@ -147,7 +149,7 @@ function WelcomeScreen() {
   if (ui.emptyState) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-center">
-        {ui.emptyState as React.ReactNode}
+        {ui.emptyState}
       </div>
     );
   }
@@ -318,7 +320,11 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
 
         {/* Generation stats (assistant, completed). */}
         {!isUser && message.status === "complete" && (
-          <MessageStats message={message} answer={displayText} />
+          <MessageStats
+            message={message}
+            answer={displayText}
+            showTokens={ui.showTokenCount ?? true}
+          />
         )}
 
         {/* Hover actions + timestamp. */}
@@ -438,9 +444,11 @@ function MessageActions({
 function MessageStats({
   message,
   answer,
+  showTokens,
 }: {
   message: ChatMessage;
   answer: string;
+  showTokens: boolean;
 }) {
   const l = useLabels();
   const locale = useOptionalChatSettings()?.config.ui?.locale;
@@ -449,7 +457,9 @@ function MessageStats({
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });
-  const tokens = message.usage?.completionTokens ?? estimateTokens(answer);
+  const tokens = showTokens
+    ? (message.usage?.completionTokens ?? estimateTokens(answer))
+    : 0;
   const durMs =
     message.startedAt && message.completedAt
       ? message.completedAt - message.startedAt
@@ -578,7 +588,7 @@ function MessageBody({
       </pre>
     );
   }
-  if (isUser) {
+  if (isUser || ui.enableMarkdown === false) {
     return <span className="whitespace-pre-wrap break-words">{text}</span>;
   }
   return (
@@ -586,6 +596,8 @@ function MessageBody({
       typeset={typeset}
       enableCodeHighlight={enableCodeHighlight}
       enableCopyButtons={enableCopyButtons}
+      enableRemoteImages={ui.enableRemoteImages}
+      components={ui.markdownComponents}
     >
       {text}
     </Markdown>

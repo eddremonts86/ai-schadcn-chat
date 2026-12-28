@@ -793,13 +793,26 @@ ui: { labels: labelsEs, locale: "es" }`,
       example: `ui: { enableMarkdown: false }`,
     },
     {
-      path: "ui.enableMdx",
-      name: "ui.enableMdx",
+      path: "ui.enableRemoteImages",
+      name: "ui.enableRemoteImages",
       type: "boolean",
       defaultValue: "true",
       required: false,
-      description: "Allow MDX-style components inside markdown.",
-      example: `ui: { enableMdx: false }`,
+      description:
+        "Load images that replies link to on other sites. When false they show as links, so nothing is requested until the reader opens one.",
+      example: `ui: { enableRemoteImages: false }`,
+    },
+    {
+      path: "ui.markdownComponents",
+      name: "ui.markdownComponents",
+      type: "object",
+      defaultValue: "undefined",
+      required: false,
+      description:
+        "Your own components for Markdown elements, merged over the defaults (react-markdown's Components type).",
+      example: `const markdownComponents = { a: MyLink };
+
+ui: { markdownComponents }`,
     },
     {
       path: "ui.enableCodeHighlight",
@@ -847,13 +860,13 @@ ui: { labels: labelsEs, locale: "es" }`,
       example: `ui: { enableRegenerate: false }`,
     },
     {
-      path: "ui.enableEdit",
-      name: "ui.enableEdit",
+      path: "ui.enableEditAndResend",
+      name: "ui.enableEditAndResend",
       type: "boolean",
       defaultValue: "true",
       required: false,
       description: "Allow editing and re-sending user messages.",
-      example: `ui: { enableEdit: false }`,
+      example: `ui: { enableEditAndResend: false }`,
     },
     // Attachments
     {
@@ -981,10 +994,10 @@ ui: { height: "min(80dvh, 760px)" }`,
       defaultValue: "undefined",
       required: false,
       description:
-        "Replace the default per-message render. Receives a ChatMessage; return whatever you want shown in its place.",
+        "Replace the render of each message. Receives the message and a function that returns the default render.",
       example: `ui: {
-  renderMessage: (msg) =>
-    msg.role === "assistant" ? <MyBrandedBubble msg={msg} /> : null,
+  renderMessage: (msg, defaultRender) =>
+    msg.role === "assistant" ? <MyBrandedBubble msg={msg} /> : defaultRender(),
 }`,
     },
     {

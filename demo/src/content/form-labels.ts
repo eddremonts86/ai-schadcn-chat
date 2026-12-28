@@ -75,13 +75,14 @@ export type FormLabelKey =
   | "ui.enableFileUpload"
   | "ui.enableVoiceInput"
   | "ui.enableMarkdown"
-  | "ui.enableMdx"
+  | "ui.enableRemoteImages"
+  | "ui.markdownComponents"
   | "ui.enableCodeHighlight"
   | "ui.enableCopyButtons"
   | "ui.enableMessageActions"
   | "ui.enableConversationHistory"
   | "ui.enableRegenerate"
-  | "ui.enableEdit"
+  | "ui.enableEditAndResend"
   | "ui.maxFileSizeMb"
   | "ui.acceptedFileTypes"
   | "ui.theme"
@@ -167,13 +168,14 @@ export const FORM_LABELS: Record<FormLabelKey, string> = {
   "ui.enableFileUpload": "Enable file upload",
   "ui.enableVoiceInput": "Enable voice input",
   "ui.enableMarkdown": "Enable markdown",
-  "ui.enableMdx": "Enable MDX",
+  "ui.enableRemoteImages": "Load remote images",
+  "ui.markdownComponents": "Markdown components",
   "ui.enableCodeHighlight": "Enable code highlight",
   "ui.enableCopyButtons": "Enable copy buttons",
   "ui.enableMessageActions": "Enable message actions",
   "ui.enableConversationHistory": "Enable conversation history",
   "ui.enableRegenerate": "Enable regenerate",
-  "ui.enableEdit": "Enable edit and resend",
+  "ui.enableEditAndResend": "Enable edit and resend",
 
   // UI - attachments
   "ui.maxFileSizeMb": "Max file size (MB)",

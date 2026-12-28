@@ -44,7 +44,7 @@ The demo ships as a static SPA. Two paths to get it to a host:
 - **Built on shadcn/ui + Radix** — looks and feels like the rest of the shadcn ecosystem. Tailwind theming carries over.
 - **Tools / function calling** — register named tools with JSON-Schema parameters and async handlers; the engine dispatches calls and feeds results back to the model.
 - **Streaming, persistence, retries** — incremental SSE streaming, automatic retry with exponential back-off for 429/5xx, opt-in `localStorage` persistence keyed by `persistKey`.
-- **Markdown / MDX / code highlighting** — GFM tables, formatting HTML, syntax-highlighted code with one-click copy and collapse, all rendered through `react-markdown` + `remark-gfm` + `@tanstack/highlight` + `rehype-raw` + `rehype-sanitize`. HTML in replies is limited to the `rehype-sanitize` default schema.
+- **Markdown and code highlighting** — GFM tables, formatting HTML, syntax-highlighted code with one-click copy, all rendered through `react-markdown` + `remark-gfm` + `@tanstack/highlight` + `rehype-raw` + `rehype-sanitize`. HTML in replies is limited to the `rehype-sanitize` default schema.
 
 ## Install
 
@@ -189,13 +189,14 @@ Every key is optional; sensible defaults ship.
 | `enableFileUpload`           | `boolean`                             | `true`               |
 | `enableVoiceInput`           | `boolean`                             | `false`              |
 | `enableMarkdown`             | `boolean`                             | `true`               |
-| `enableMdx`                  | `boolean`                             | `true`               |
+| `enableRemoteImages`         | `boolean`                             | `true`               |
+| `markdownComponents`         | `Components` from `react-markdown`    | —                    |
 | `enableCodeHighlight`        | `boolean`                             | `true`               |
 | `enableCopyButtons`          | `boolean`                             | `true`               |
 | `enableMessageActions`       | `boolean`                             | `true`               |
 | `enableConversationHistory`  | `boolean`                             | `true`               |
 | `enableRegenerate`           | `boolean`                             | `true`               |
-| `enableEdit`                 | `boolean`                             | `true`               |
+| `enableEditAndResend`        | `boolean`                             | `true`               |
 | `maxFileSizeMb`              | `number`                              | `10`                 |
 | `acceptedFileTypes`          | `string[]`                            | images + pdf + text  |
 | `theme`                      | `"light" \| "dark" \| "system"`       | `"system"`           |
@@ -206,9 +207,11 @@ Every key is optional; sensible defaults ship.
 | `height` / `width`           | `number \| string`                    | —                    |
 | `position`                   | `"bottom-right"` \| `"bottom-left"` \| `"top-right"` \| `"top-left"` | `"bottom-right"` |
 | `className`                  | `string`                              | —                    |
-| `renderMessage`              | `(msg: ChatMessage) => ReactNode`     | —                    |
+| `renderMessage`              | `(msg, defaultRender) => ReactNode`   | —                    |
 | `renderHeader`               | `() => ReactNode`                     | —                    |
 | `renderFooter`               | `() => ReactNode`                     | —                    |
+
+`layout`, `position`, `className`, `renderHeader` and `renderFooter` are also `ChatPanel` props. The prop wins when both are set.
 
 ## Languages
 
@@ -280,21 +283,14 @@ const config = defaultConfig({
 />
 ```
 
-For a fully bespoke message renderer, use `renderMessage` (per `UiConfig`):
+To change how messages look, use `renderMessage`. The second argument returns the default render, so you can wrap it or replace only some messages:
 
 ```tsx
-<ChatPanel
-  config={{
-    ...config,
-    ui: {
-      renderMessage: (msg) => (
-        msg.role === "assistant"
-          ? <MyCustomBubble content={msg.content} />
-          : <UserBubble content={msg.content} />
-      ),
-    },
-  }}
-/>
+// Outside the component, so it keeps its identity between renders.
+const renderMessage = (msg, defaultRender) =>
+  msg.role === "assistant" ? <MyCustomBubble content={msg.content} /> : defaultRender();
+
+<ChatPanel config={{ ...config, ui: { ...config.ui, renderMessage } }} />;
 ```
 
 To compose your own layout without `ChatPanel`:
@@ -309,14 +305,23 @@ import { ChatProvider, ChatHeader, MessageList, ChatComposer, useChat } from "@e
 </ChatProvider>
 ```
 
-## Custom markdown / MDX components
+## Custom Markdown components
 
-The underlying `<Markdown />` component accepts a `components` prop that maps to `react-markdown`'s `Components` type (so you can override `a`, `pre`, `code`, `h1`, …). It is **not yet exposed through `ChatPanel`'s public surface** — today you can either:
+`ui.markdownComponents` replaces the component of any Markdown element. It takes `react-markdown`'s `Components` type and keeps the defaults for the rest:
 
-1. Subclass `<ChatPanel />` by composing your own `<MessageList />` and rendering `<Markdown components={…} />` manually.
-2. Open an issue / PR and we'll lift it into `UiConfig.renderMessage`'s signature as a first-class prop.
+```tsx
+const markdownComponents = {
+  a: ({ href, children }) => <MyLink to={href}>{children}</MyLink>,
+};
 
-This is on the roadmap for the next minor release.
+<ChatPanel config={{ ...config, ui: { ...config.ui, markdownComponents } }} />;
+```
+
+The standalone `<Markdown />` component takes the same object as `components`.
+
+### Images in replies
+
+A reply can link to an image on any site, and by default the browser loads it, which tells that site that the reader opened the chat. Set `ui.enableRemoteImages: false` to show those images as links instead. Images from your own site still load.
 
 ## Performance
 
