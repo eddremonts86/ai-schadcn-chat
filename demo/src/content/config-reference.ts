@@ -662,6 +662,27 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       example: `ui: { placeholder: "How do I connect OpenAI?" }`,
     },
     {
+      path: "ui.labels",
+      name: "ui.labels",
+      type: "literal",
+      defaultValue: "labelsEn",
+      required: false,
+      description:
+        "Fixed UI texts. Pass labelsEs, labelsDa, or only the texts you want to change; the rest stay in English.",
+      example: `import { labelsEs } from "@edd_remonts/ai-schadcn-chat";
+
+ui: { labels: labelsEs, locale: "es" }`,
+    },
+    {
+      path: "ui.locale",
+      name: "ui.locale",
+      type: "string",
+      defaultValue: "undefined (browser language)",
+      required: false,
+      description: "Language tag used for dates, numbers and dictation.",
+      example: `ui: { locale: "da" }`,
+    },
+    {
       path: "ui.greeting",
       name: "ui.greeting",
       type: "string",

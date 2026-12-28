@@ -24,16 +24,18 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Button } from "../ui/button.js";
+import { useLabels } from "../../hooks/useLabels.js";
 import { cn } from "../../lib/utils.js";
 import type { TypesetConfig } from "../../types/chat.js";
 
 function CopyButton({ getText }: { getText: () => string }) {
+  const l = useLabels();
   const [copied, setCopied] = useState(false);
   return (
     <Button
       type="button"
       variant="ghost"
-      aria-label="Copy code"
+      aria-label={l.copyCode}
       onClick={() => {
         try {
           void navigator.clipboard?.writeText(getText());
@@ -47,15 +49,19 @@ function CopyButton({ getText }: { getText: () => string }) {
     >
       {copied ? (
         <>
-          <Check className="size-3 text-success" /> Copied
+          <Check className="size-3 text-success" /> {l.copied}
         </>
       ) : (
         <>
-          <Copy className="size-3" /> Copy
+          <Copy className="size-3" /> {l.copy}
         </>
       )}
     </Button>
   );
+}
+
+function CodeLabel() {
+  return useLabels().code;
 }
 
 function nodeToText(node: ReactNode): string {
@@ -241,7 +247,7 @@ const rehypePlugins = (
               <div className="group/code my-3 overflow-hidden rounded-xl border border-border bg-[oklch(0.16_0.02_285)] shadow-sm">
                 <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-3 py-1.5">
                   <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-white/50">
-                    {lang || "code"}
+                    {lang || <CodeLabel />}
                   </span>
                   {enableCopyButtons && (
                     <CopyButton getText={() => nodeToText(children)} />

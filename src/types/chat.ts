@@ -2,6 +2,8 @@
 // Kept framework-agnostic (no React imports here) so they can be re-used
 // in any runtime: SSR, edge, test stubs, or future worker-based providers.
 
+import type { ChatLabels } from "../labels/en.js";
+
 export type Role = "system" | "user" | "assistant" | "tool";
 
 export type ProviderKind =
@@ -184,6 +186,14 @@ export interface UiConfig {
    * no change.
    */
   typeset?: TypesetConfig;
+  /**
+   * UI texts. Anything left out stays in English. Import a full set
+   * (`labelsEs`, `labelsDa`) or pass only the ones you want to change. Define
+   * the object outside the component so it keeps its identity.
+   */
+  labels?: Partial<ChatLabels>;
+  /** BCP 47 tag for dates, numbers and dictation, e.g. "es" or "da". Defaults to the browser's. */
+  locale?: string;
   /** Headline shown on the welcome screen (defaults to a greeting). */
   greeting?: string;
   /** Quick-start prompt chips shown on the empty welcome screen. */

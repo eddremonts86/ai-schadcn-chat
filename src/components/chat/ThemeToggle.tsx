@@ -8,6 +8,7 @@
  */
 import { Moon, Sun } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useLabels } from "../../hooks/useLabels.js";
 import { Button } from "../ui/button.js";
 import {
   Tooltip,
@@ -40,6 +41,7 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
+  const l = useLabels();
   const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
@@ -71,7 +73,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           variant="ghost"
           size="icon-sm"
           onClick={toggle}
-          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          aria-label={isDark ? l.switchToLight : l.switchToDark}
           className={["relative", className].filter(Boolean).join(" ")}
         >
           <Sun
@@ -82,7 +84,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{isDark ? "Light mode" : "Dark mode"}</TooltipContent>
+      <TooltipContent>{isDark ? l.lightMode : l.darkMode}</TooltipContent>
     </Tooltip>
   );
 }

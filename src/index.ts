@@ -23,6 +23,7 @@ export * from "./types/index.js";
 export * from "./lib/index.js";
 export * from "./providers/index.js";
 export * from "./hooks/index.js";
+export * from "./labels/index.js";
 export * from "./components/index.js";
 
 import { ChatPanel as _ChatPanel } from "./components/chat/ChatPanel.js";

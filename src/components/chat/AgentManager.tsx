@@ -38,17 +38,19 @@ import {
   listAgents,
   saveAgent,
 } from "../../lib/agents.js";
+import { localizeAgent, useLabels } from "../../hooks/useLabels.js";
+import type { ChatLabels } from "../../labels/en.js";
 import { cn } from "../../lib/utils.js";
 import type { Agent } from "../../types/chat.js";
 
-const TONES = [
-  "friendly",
-  "professional",
-  "casual",
-  "concise",
-  "playful",
-  "academic",
-] as const;
+const TONES: { value: string; label: (l: ChatLabels) => string }[] = [
+  { value: "friendly", label: (l) => l.toneFriendly },
+  { value: "professional", label: (l) => l.toneProfessional },
+  { value: "casual", label: (l) => l.toneCasual },
+  { value: "concise", label: (l) => l.toneConcise },
+  { value: "playful", label: (l) => l.tonePlayful },
+  { value: "academic", label: (l) => l.toneAcademic },
+];
 
 export interface AgentManagerProps {
   open: boolean;
@@ -97,6 +99,7 @@ export function AgentManager({
   onApply,
   startInCreate = false,
 }: AgentManagerProps) {
+  const l = useLabels();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [view, setView] = useState<"list" | "edit">("list");
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -140,10 +143,10 @@ export function AgentManager({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 overflow-hidden p-0">
+      <DialogContent closeLabel={l.close} className="max-w-lg gap-0 overflow-hidden p-0">
         {view === "list" ? (
           <ListView
-            agents={agents}
+            agents={agents.map((a) => localizeAgent(a, l))}
             activeAgentId={activeAgentId}
             onCreate={startCreate}
             onEdit={startEdit}
@@ -191,12 +194,13 @@ function ListView({
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const l = useLabels();
   return (
     <>
       <DialogHeader className="border-b border-border/60 p-5 pb-4">
-        <DialogTitle>Agents</DialogTitle>
+        <DialogTitle>{l.agents}</DialogTitle>
         <DialogDescription>
-          Switch, create, edit, or remove your assistant agents.
+          {l.agentsDescription}
         </DialogDescription>
       </DialogHeader>
 
@@ -229,7 +233,7 @@ function ListView({
                   )}
                   {a.builtIn && (
                     <Badge variant="secondary" className="text-[9px]">
-                      built-in
+                      {l.builtIn}
                     </Badge>
                   )}
                 </span>
@@ -240,16 +244,16 @@ function ListView({
                 )}
               </Button>
               <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/agent:opacity-100 focus-within:opacity-100">
-                <IconBtn label="Duplicate" onClick={() => onDuplicate(a.id)}>
+                <IconBtn label={l.duplicate} onClick={() => onDuplicate(a.id)}>
                   <Copy className="size-3.5" />
                 </IconBtn>
                 {!a.builtIn && (
                   <>
-                    <IconBtn label="Edit" onClick={() => onEdit(a)}>
+                    <IconBtn label={l.edit} onClick={() => onEdit(a)}>
                       <Pencil className="size-3.5" />
                     </IconBtn>
                     <IconBtn
-                      label="Delete"
+                      label={l.delete}
                       destructive
                       onClick={() => onDelete(a.id)}
                     >
@@ -266,7 +270,7 @@ function ListView({
       <DialogFooter className="border-t border-border/60 p-4">
         <Button onClick={onCreate} className="w-full gap-2 sm:w-auto">
           <Plus className="size-4" />
-          New agent
+          {l.newAgent}
         </Button>
       </DialogFooter>
     </>
@@ -286,6 +290,7 @@ function EditView({
   onBack: () => void;
   onSave: () => void;
 }) {
+  const l = useLabels();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) =>
     setDraft({ ...draft, [k]: v });
 
@@ -298,18 +303,18 @@ function EditView({
             variant="ghost"
             size="icon-sm"
             onClick={onBack}
-            aria-label="Back to list"
+            aria-label={l.backToList}
             className="text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
           </Button>
-          {draft.id ? "Edit agent" : "New agent"}
+          {draft.id ? l.editAgent : l.newAgent}
         </DialogTitle>
       </DialogHeader>
 
       <div className="max-h-[55vh] space-y-4 overflow-y-auto p-5 scrollbar-thin">
         <div className="flex gap-3">
-          <Field label="Icon" className="w-20">
+          <Field label={l.icon} className="w-20">
             <Input
               value={draft.icon}
               onChange={(e) => set("icon", e.target.value.slice(0, 2))}
@@ -317,52 +322,52 @@ function EditView({
               maxLength={2}
             />
           </Field>
-          <Field label="Name" className="flex-1">
+          <Field label={l.name} className="flex-1">
             <Input
               value={draft.name}
               onChange={(e) => set("name", e.target.value)}
-              placeholder="e.g. SQL expert"
+              placeholder={l.agentNamePlaceholder}
             />
           </Field>
         </div>
 
-        <Field label="Description">
+        <Field label={l.description}>
           <Input
             value={draft.description}
             onChange={(e) => set("description", e.target.value)}
-            placeholder="One-line summary (optional)"
+            placeholder={l.agentDescriptionPlaceholder}
           />
         </Field>
 
-        <Field label="System prompt">
+        <Field label={l.systemPrompt}>
           <Textarea
             value={draft.systemPrompt}
             onChange={(e) => set("systemPrompt", e.target.value)}
-            placeholder="You are a helpful assistant that…"
+            placeholder={l.systemPromptPlaceholder}
             className="min-h-28 resize-y"
           />
         </Field>
 
-        <Field label="Tone">
+        <Field label={l.tone}>
           <Select value={draft.tone} onValueChange={(v) => set("tone", v)}>
-            <SelectTrigger className="capitalize">
-              <SelectValue placeholder="Select a tone" />
+            <SelectTrigger>
+              <SelectValue placeholder={l.selectTone} />
             </SelectTrigger>
             <SelectContent>
               {TONES.map((t) => (
-                <SelectItem key={t} value={t} className="capitalize">
-                  {t}
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label(l)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
 
-        <Field label="Starter suggestions" hint="one per line">
+        <Field label={l.starterSuggestions} hint={l.onePerLine}>
           <Textarea
             value={draft.suggestions}
             onChange={(e) => set("suggestions", e.target.value)}
-            placeholder={"Explain a concept\nReview my code"}
+            placeholder={l.starterSuggestionsPlaceholder}
             className="min-h-20 resize-y"
           />
         </Field>
@@ -370,11 +375,11 @@ function EditView({
 
       <DialogFooter className="gap-2 border-t border-border/60 p-4">
         <Button variant="ghost" onClick={onBack}>
-          Cancel
+          {l.cancel}
         </Button>
         <Button onClick={onSave} disabled={!canSave} className="gap-2">
           <Check className="size-4" />
-          Save &amp; use
+          {l.saveAndUse}
         </Button>
       </DialogFooter>
     </>
