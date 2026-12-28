@@ -109,7 +109,7 @@ export const FEATURES: FeatureItem[] = [
     icon: "code",
     title: "Markdown, MDX, code highlighting",
     description:
-      "GFM tables, raw HTML, and syntax-highlighted code with one-click copy — all through react-markdown + remark-gfm + rehype-highlight + rehype-raw.",
+      "GFM tables, formatting HTML, and syntax-highlighted code with one-click copy — all through react-markdown + remark-gfm + rehype-highlight + rehype-raw + rehype-sanitize.",
   },
 ];
 
