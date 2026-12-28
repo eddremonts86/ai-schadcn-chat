@@ -19,7 +19,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import * as React from "react";
-import { TooltipProvider } from "@radix-ui/react-tooltip";
+import { TooltipProvider } from "../../src/components/ui/tooltip.js";
 import { UnifiedPlayground } from "../../demo/src/components/UnifiedPlayground.js";
 import { MessageScroller, MessageScrollerProvider, MessageScrollerViewport } from "../../src/index.js";
 
@@ -82,7 +82,7 @@ describe("scroller + marker styles are shipped with the package", () => {
 
   it("MessageScroller viewport applies scroll-fade-b + scrollbar utilities (smoke)", () => {
     render(
-      <TooltipProvider delayDuration={200}>
+      <TooltipProvider delay={200}>
         <MessageScrollerProvider>
           <MessageScroller>
             <MessageScrollerViewport>
@@ -112,7 +112,7 @@ describe("scroller + marker styles are shipped with the package", () => {
     // is broken, the render throws. We render and confirm the playground
     // produces some output.
     const { container } = render(
-      <TooltipProvider delayDuration={200}>
+      <TooltipProvider delay={200}>
         <UnifiedPlayground />
       </TooltipProvider>,
     );

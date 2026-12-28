@@ -13,12 +13,12 @@
 import { describe, expect, it } from "vitest";
 import { act, render, within } from "@testing-library/react";
 import * as React from "react";
-import { TooltipProvider } from "@radix-ui/react-tooltip";
+import { TooltipProvider } from "../../src/components/ui/tooltip.js";
 import { UnifiedPlayground } from "../../demo/src/components/UnifiedPlayground.js";
 
 function mountPlayground() {
   return render(
-    <TooltipProvider delayDuration={200}>
+    <TooltipProvider delay={200}>
       <UnifiedPlayground />
     </TooltipProvider>,
   );
@@ -50,7 +50,7 @@ describe("ReadOnlyNote — self-explanatory read-only fields", () => {
     //   documents, thinking, onResponse, onError, tools,
     //   ui.emptyState, ui.renderMessage, ui.renderHeader, ui.renderFooter
     // We find them via the Lock icon (a stable class) instead of the
-    // "note" role, because Radix's scroll-lock sets `pointer-events: none`
+    // "note" role, because the select's scroll lock sets `pointer-events: none`
     // on <body> during the test render and that hides the role from
     // testing-library's default role lookup.
     const notes = Array.from(document.querySelectorAll(".lucide-lock"))

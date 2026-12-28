@@ -143,20 +143,22 @@ function FormSection({
       onOpenChange={setOpen}
       className="rounded-lg border border-border/60 bg-background/40"
     >
-      <CollapsibleTrigger asChild>
-        <button
-          type="button"
-          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-muted/40"
-        >
-          <span className="inline-flex items-center gap-2">
-            {meta.icon}
-            {meta.label}
-            <span className="rounded-full bg-muted px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
-              {fields.length}
-            </span>
+      <CollapsibleTrigger
+        render={
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-muted/40"
+          />
+        }
+      >
+        <span className="inline-flex items-center gap-2">
+          {meta.icon}
+          {meta.label}
+          <span className="rounded-full bg-muted px-1.5 py-0 font-mono text-[10px] text-muted-foreground">
+            {fields.length}
           </span>
-          <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
-        </button>
+        </span>
+        <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-3 border-t border-border/40 px-3 py-3">
         {fields.map((field) => (
@@ -1250,7 +1252,7 @@ function SelectField({
 }): ReactElement {
   return (
     <FieldShell label={label} helpText={helpText}>
-      <Select value={value} onValueChange={onChange}>
+      <Select items={options} value={value} onValueChange={(v) => v !== null && onChange(v)}>
         <SelectTrigger className="h-8">
           <SelectValue />
         </SelectTrigger>

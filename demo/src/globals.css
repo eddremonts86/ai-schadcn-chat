@@ -247,38 +247,6 @@
     inherits: false;
   }
 
-  /* Custom variants — the AI shadcn components emit `data-state="open|closed"`
-   * on collapsible panels. Defining a `data-open`/`data-closed` variant lets
-   * utility classes like `data-open:opacity-100` work without the user
-   * having to add the same data-state selectors themselves. */
-  [data-state="open"] {
-    --data-open: 1;
-  }
-  [data-state="closed"] {
-    --data-closed: 1;
-  }
-  [data-state="checked"] {
-    --data-checked: 1;
-  }
-  [data-state="unchecked"] {
-    --data-unchecked: 1;
-  }
-  [data-state="active"] {
-    --data-active: 1;
-  }
-  [data-disabled="true"] {
-    --data-disabled: 1;
-  }
-  [data-orientation="horizontal"] {
-    --data-horizontal: 1;
-  }
-  [data-orientation="vertical"] {
-    --data-vertical: 1;
-  }
-  [data-selected="true"] {
-    --data-selected: 1;
-  }
-
   /* Animations used by scroll-fade (mapped from the @theme inline block in
    * shadcn's tailwind.css). */
   @keyframes scroll-fade-reveal-t {

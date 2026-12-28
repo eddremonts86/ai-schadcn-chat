@@ -292,7 +292,11 @@ function EditView({
         </div>
 
         <Field label={l.protocol}>
-          <Select value={draft.kind} onValueChange={(v) => set("kind", v as ProviderKind)}>
+          <Select
+            items={KINDS.map((k) => ({ value: k.value, label: k.label(l) }))}
+            value={draft.kind}
+            onValueChange={(v) => v && set("kind", v)}
+          >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>

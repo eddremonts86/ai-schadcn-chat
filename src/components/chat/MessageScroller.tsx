@@ -1,6 +1,6 @@
 /**
  * MessageScroller — styled wrapper that mirrors
- * `apps/v4/styles/radix-rhea/ui/message-scroller.tsx` from the official
+ * `apps/v4/styles/base-rhea/ui/message-scroller.tsx` from the official
  * `shadcn-ui/ui` repo (https://github.com/shadcn-ui/ui).
  *
  * Instead of consuming the upstream `@shadcn/react/message-scroller` package
@@ -8,12 +8,12 @@
  * npm), this wrapper renders our local primitives from
  * `./MessageScrollerPrimitives`. The styled surface — class names,
  * `data-slot` attributes, ARIA behaviour — is identical to the upstream
- * radix-rhea version, so consumers see the same API and DOM shape.
+ * base-rhea version, so consumers see the same API and DOM shape.
  *
  * Source paths in the original module were remapped:
  *   - `@shadcn/react/message-scroller`         → `./MessageScrollerPrimitives`
  *   - `@/lib/utils`                            → `../../lib/utils.js`
- *   - `@/styles/radix-rhea/ui/button`          → `../ui/button.js`
+ *   - `@/styles/base-rhea/ui/button`          → `../ui/button.js`
  */
 "use client";
 

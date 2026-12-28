@@ -1,5 +1,5 @@
 /**
- * Chatbubble — sourced from `apps/v4/styles/radix-rhea/ui/bubble.tsx` in
+ * Chatbubble — sourced from `apps/v4/styles/base-rhea/ui/bubble.tsx` in
  * the official `shadcn-ui/ui` repo (https://github.com/shadcn-ui/ui).
  *
  * File renamed `bubble.tsx` → `Chatbubble.tsx` so the import paths in
@@ -8,11 +8,11 @@
  *
  * Source paths in the original module were remapped:
  *   - `@/lib/utils`     → `../../lib/utils.js`
- *   - `radix-ui` (Slot) → `@radix-ui/react-slot`
  */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "@radix-ui/react-slot";
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
 
 import { cn } from "../../lib/utils.js";
 
@@ -76,24 +76,24 @@ function Bubble({
 }
 
 function BubbleContent({
-  asChild = false,
   className,
+  render,
   ...props
-}: React.ComponentProps<"div"> & {
-  asChild?: boolean;
-}) {
-  const Comp = asChild ? Slot : "div";
-
-  return (
-    <Comp
-      data-slot="bubble-content"
-      className={cn(
-        "w-fit max-w-full min-w-0 overflow-hidden rounded-3xl border border-transparent px-5 py-4 text-sm leading-relaxed wrap-break-word group-data-[align=end]/bubble:self-end [button]:text-left [button,a]:transition-colors [button,a]:outline-none [button,a]:focus-visible:border-ring [button,a]:focus-visible:ring-3 [button,a]:focus-visible:ring-ring/30",
-        className,
-      )}
-      {...props}
-    />
-  );
+}: useRender.ComponentProps<"div">) {
+  return useRender({
+    defaultTagName: "div",
+    render,
+    state: { slot: "bubble-content" },
+    props: mergeProps<"div">(
+      {
+        className: cn(
+          "w-fit max-w-full min-w-0 overflow-hidden rounded-3xl border border-transparent px-5 py-4 text-sm leading-relaxed wrap-break-word group-data-[align=end]/bubble:self-end [button]:text-left [button,a]:transition-colors [button,a]:outline-none [button,a]:focus-visible:border-ring [button,a]:focus-visible:ring-3 [button,a]:focus-visible:ring-ring/30",
+          className,
+        ),
+      },
+      props,
+    ),
+  });
 }
 
 const bubbleReactionsVariants = cva(

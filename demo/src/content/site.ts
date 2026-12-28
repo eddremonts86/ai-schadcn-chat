@@ -89,7 +89,7 @@ export const FEATURES: FeatureItem[] = [
   },
   {
     icon: "palette",
-    title: "Built on shadcn/ui + Radix",
+    title: "Built on shadcn/ui + Base UI",
     description:
       "Looks and feels like the rest of the shadcn ecosystem. Your Tailwind theme carries over automatically.",
   },
@@ -120,7 +120,7 @@ export const SUPPORT_WIDGET_DOC = `# ai-schadcn-chat quick reference
 - Three surfaces: <ChatPanel /> (all-in-one), <ChatProvider />+<MessageList />+<ChatComposer /> (compose your own layout), or the framework-agnostic ChatEngine class.
 - Providers: set config.provider.kind to "anthropic", "openai", or "openai-compatible" (OpenRouter, MiniMax, Together, Groq, vLLM, Ollama's /openai endpoint, …).
 - Tools: pass config.tools with { name, description, parameters, handler } — the engine calls your handler and feeds the result back to the model.
-- Theming: built on shadcn/ui + Radix; it reads your Tailwind CSS variables (--background, --primary, etc.), so your theme just carries over.
+- Theming: built on shadcn/ui + Base UI; it reads your Tailwind CSS variables (--background, --primary, etc.), so your theme just carries over.
 - Persistence: set config.persistKey to a string to save conversations to localStorage, or false to disable.
 - Docs & source: ${REPO_URL}
 `;

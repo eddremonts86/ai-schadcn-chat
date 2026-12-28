@@ -1,5 +1,5 @@
 /**
- * Message — sourced from `apps/v4/styles/radix-rhea/ui/message.tsx` in
+ * Message — sourced from `apps/v4/styles/base-rhea/ui/message.tsx` in
  * the official `shadcn-ui/ui` repo (https://github.com/shadcn-ui/ui).
  *
  * Source paths in the original module were remapped:
