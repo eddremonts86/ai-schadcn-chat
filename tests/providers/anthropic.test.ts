@@ -201,11 +201,11 @@ describe("AnthropicProvider — SSE event parser", () => {
         toolCall: expect.objectContaining({ id: "toolu_1", name: "ping" }),
       }),
     );
-    expect(toolChunks[2]).toEqual(
-      expect.objectContaining({
-        toolCall: expect.objectContaining({ arguments: '{"x":1}' }),
-      }),
+    // Each chunk carries its own piece; the engine joins them.
+    const args = toolChunks.map(
+      (c) => (c as { toolCall: { arguments: string } }).toolCall.arguments,
     );
+    expect(args).toEqual(["", '{"x":', "1}"]);
   });
 
   it("emits an error chunk on a typed error event", async () => {

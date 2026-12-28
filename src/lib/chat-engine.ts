@@ -86,17 +86,12 @@ export class ChatEngine {
     return this.activeId;
   }
 
-  /**
-   * Return the count of in-flight tool calls for the active conversation.
-   *
-   * Default returns 0 because the engine does not yet expose tool-call
-   * activity tracking publicly — this method is the hook that any future
-   * tool-call plumbing can fill in. Consumers reading this in their UI
-   * (e.g. a header badge behind `ui.showToolCalls`) will get a sensible
-   * default until the engine wires real tool-call state.
-   */
+  /** How many tool calls are running in the active conversation. */
   public getActiveToolCallCount(): number {
-    return 0;
+    const messages = this.conversations.get(this.activeId)?.messages ?? [];
+    return messages
+      .flatMap((m) => m.toolCalls ?? [])
+      .filter((tc) => tc.status === "running").length;
   }
 
   public setActiveConversationId(id: string): void {
@@ -357,57 +352,41 @@ export class ChatEngine {
         const { toolCalls, finished, finalUsage, model } =
           await this.streamAssistantTurn(assistantMsg, conv);
 
-        if (toolCalls.length > 0 && this.config.tools?.length) {
+        if (toolCalls.length > 0) {
           assistantMsg.status = "complete";
-          // Materialize tool-call records on the assistant message.
-          assistantMsg.toolCalls = toolCalls.map((tc) => ({
-            id: tc.id,
-            name: tc.name,
-            arguments: tc.arguments,
-            status: tc.error ? ("error" as const) : ("complete" as const),
-            result: tc.result,
-            error: tc.error,
-          }));
-
-          // Execute each tool and append tool messages.
+          assistantMsg.completedAt = Date.now();
+          if (finalUsage) assistantMsg.usage = finalUsage;
+          if (model) assistantMsg.model = model;
+          // The results go right after the message that asked for them, which
+          // is the order the APIs require, and the next turn answers them all.
           for (const tc of toolCalls) {
-            const def = this.config.tools?.find((t) => t.name === tc.name);
-            const toolMsg: ChatMessage = {
+            conv.messages.push({
               id: uid("msg"),
               role: "tool",
               content: tc.error
                 ? `Error: ${tc.error}`
                 : typeof tc.result === "string"
-                ? tc.result
-                : JSON.stringify(tc.result ?? null),
+                  ? tc.result
+                  : JSON.stringify(tc.result ?? null),
               createdAt: Date.now(),
               status: "complete",
               toolCallId: tc.id,
               name: tc.name,
-            };
-            conv.messages.push(toolMsg);
-            this.emit();
-            this.persist();
-            // If a tool produced a result we want the assistant to react to,
-            // we let the next iteration append another assistant message.
-            // To support that, push a fresh assistant placeholder so the loop
-            // continues the conversation. We only do this when the tool
-            // returned a usable payload (no error) AND there are still
-            // iterations left.
-            if (!tc.error && iter < maxIter - 1) {
-              assistantId;
-              assistantMsg = {
-                id: uid("msg"),
-                role: "assistant",
-                content: "",
-                createdAt: Date.now(),
-                status: "streaming",
-              };
-              conv.messages.push(assistantMsg);
-            }
+            });
           }
-          if (!finished) continue;
-          break;
+          if (iter < maxIter - 1) {
+            assistantMsg = {
+              id: uid("msg"),
+              role: "assistant",
+              content: "",
+              createdAt: Date.now(),
+              status: "streaming",
+            };
+            conv.messages.push(assistantMsg);
+          }
+          this.emit();
+          this.persist();
+          continue;
         }
 
         if (finished) {
@@ -443,7 +422,7 @@ export class ChatEngine {
     assistantMsg: ChatMessage,
     conv: ConversationState,
   ): Promise<{
-    toolCalls: Array<ToolCallRecord & { arguments: Record<string, unknown> }>;
+    toolCalls: ToolCallRecord[];
     finished: boolean;
     finalUsage?: ChatMessage["usage"];
     model?: string;
@@ -453,7 +432,7 @@ export class ChatEngine {
 
     const collected = new Map<
       string,
-      { id: string; name: string; arguments: Record<string, unknown> | string; raw: string }
+      { id: string; name: string; raw: string }
     >();
     let buffer = "";
     let reasoningBuffer = "";
@@ -500,12 +479,10 @@ export class ChatEngine {
         const tc = collected.get(chunk.toolCall.id) ?? {
           id: chunk.toolCall.id,
           name: chunk.toolCall.name,
-          arguments: "",
           raw: "",
         };
         if (chunk.toolCall.name) tc.name = chunk.toolCall.name;
         if (chunk.toolCall.arguments) tc.raw += chunk.toolCall.arguments;
-        tc.arguments = tc.raw;
         collected.set(chunk.toolCall.id, tc);
         this.emit();
       }
@@ -514,46 +491,55 @@ export class ChatEngine {
     // Persist incremental buffer onto the assistant message.
     assistantMsg.content = buffer;
 
-    // Materialize tool-call records.
-    const toolCalls: Array<ToolCallRecord & { arguments: Record<string, unknown> }> = [];
-    for (const tc of collected.values()) {
-      let parsedArgs: Record<string, unknown> = {};
-      if (typeof tc.raw === "string" && tc.raw.trim().length > 0) {
-        try {
-          parsedArgs = JSON.parse(tc.raw);
-        } catch {
-          parsedArgs = { raw: tc.raw };
-        }
-      }
-      const def = this.config.tools?.find((t) => t.name === tc.name);
-      let result: unknown;
-      let error: string | undefined;
-      if (def?.handler) {
-        try {
-          const handlerResult = await def.handler(parsedArgs, { conversationId: this.activeId });
-          result = handlerResult;
-        } catch (err) {
-          error = (err instanceof Error ? err.message : String(err)) || "Tool failed";
-        }
-      } else {
-        // No handler — surface a soft warning so the model can still react.
-        result = { ok: false, message: `No handler registered for tool "${tc.name}".` };
-      }
-      toolCalls.push({
-        id: tc.id,
-        name: tc.name,
-        arguments: parsedArgs,
-        status: error ? ("error" as const) : ("complete" as const),
-        result,
-        error,
-      });
-    }
-
     if (lastError) throw lastError;
+
+    const toolCalls: ToolCallRecord[] = [...collected.values()].map((tc) => ({
+      id: tc.id,
+      name: tc.name,
+      arguments: parseToolArguments(tc.raw),
+      status: "running",
+    }));
+    // A new array each time, so the UI sees every change of status.
+    const publish = () => {
+      assistantMsg.toolCalls = [...toolCalls];
+      this.emit();
+    };
+    if (toolCalls.length > 0) publish();
+    for (const [i, tc] of toolCalls.entries()) {
+      toolCalls[i] = { ...tc, ...(await this.runTool(tc)) };
+      publish();
+    }
 
     const finished = finishReason === "stop" || finishReason === "length" || finishReason === "content_filter";
     const hasToolCalls = toolCalls.length > 0;
     return { toolCalls, finished: finished && !hasToolCalls, finalUsage, model: finalModel };
+  }
+
+  private async runTool(
+    tc: ToolCallRecord,
+  ): Promise<Pick<ToolCallRecord, "status" | "result" | "error">> {
+    const handler = this.config.tools?.find((t) => t.name === tc.name)?.handler;
+    if (!handler) {
+      // Not an error: the model can still react to it.
+      const message = `No handler registered for tool "${tc.name}".`;
+      return { status: "complete", result: { ok: false, message } };
+    }
+    try {
+      const result = await handler(tc.arguments, { conversationId: this.activeId });
+      return { status: "complete", result };
+    } catch (err) {
+      const error = (err instanceof Error ? err.message : String(err)) || "Tool failed";
+      return { status: "error", error };
+    }
+  }
+}
+
+function parseToolArguments(raw: string): Record<string, unknown> {
+  if (!raw.trim()) return {};
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return { raw };
   }
 }
 

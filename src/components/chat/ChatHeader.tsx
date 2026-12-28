@@ -482,10 +482,7 @@ function ConversationList() {
     );
 }
 
-/**
- * Hidden at zero, which is all `getActiveToolCallCount()` returns today, so the
- * header stays quiet for chats that do not use tools.
- */
+/** Hidden at zero, so the header stays quiet for chats that do not use tools. */
 function ToolCallsBadge() {
   const count = useChat().getActiveToolCallCount();
   const l = useLabels();

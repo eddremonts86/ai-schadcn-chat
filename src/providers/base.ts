@@ -6,6 +6,7 @@ import type {
   ChatResponseChunk,
   ProviderAdapter,
   Role,
+  ToolCallRecord,
 } from "../types/chat.js";
 import { sleep, toError, uid } from "../lib/utils.js";
 
@@ -222,9 +223,19 @@ export function toChatError(err: unknown): ChatError {
  * format further. Returns the user/assistant/tool messages only;
  * system messages are handled separately by each provider.
  */
+export interface PromptMessage {
+  role: Role;
+  content: string;
+  name?: string;
+  /** On a tool result: the call it answers. */
+  toolCallId?: string;
+  /** On an assistant message: the calls it made. */
+  toolCalls?: ToolCallRecord[];
+}
+
 export interface NormalizedPrompt {
   system: string;
-  messages: { role: Role; content: string; name?: string; toolCallId?: string }[];
+  messages: PromptMessage[];
 }
 
 export function normalizePrompt(
@@ -253,14 +264,25 @@ export function normalizePrompt(
     }
   }
   const rest = messages.filter((m) => m.role !== "system");
+  // The APIs reject a call without its result, a result without its call, and
+  // empty assistant messages. Trimming the context, deleting a message or
+  // stopping a reply can leave any of them behind.
+  const called = new Set(rest.flatMap((m) => m.toolCalls ?? []).map((tc) => tc.id));
+  const answered = new Set(rest.map((m) => m.toolCallId));
   return {
     system: systemParts.join("\n\n"),
-    messages: rest.map((m) => ({
-      role: m.role,
-      content: m.content,
-      name: (m as ChatMessage & { name?: string }).name,
-      toolCallId: (m as ChatMessage & { toolCallId?: string }).toolCallId,
-    })),
+    messages: rest
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+        name: m.name,
+        toolCallId: m.toolCallId,
+        toolCalls: m.toolCalls?.filter((tc) => answered.has(tc.id)),
+      }))
+      .filter((m) => {
+        if (m.role === "tool") return called.has(m.toolCallId ?? "");
+        return m.role !== "assistant" || m.content !== "" || Boolean(m.toolCalls?.length);
+      }),
   };
 }
 

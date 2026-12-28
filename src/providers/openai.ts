@@ -11,6 +11,7 @@ import {
   readSseStream,
   toChatError,
   toStreamError,
+  toolCallId,
 } from "./base.js";
 
 /**
@@ -52,6 +53,16 @@ export class OpenAIProvider extends BaseProviderAdapter {
         messages.push({ role: m.role, content: blocks });
       } else if (m.role === "tool") {
         messages.push({ role: "tool", content: m.content, tool_call_id: m.toolCallId ?? m.name });
+      } else if (m.toolCalls?.length) {
+        messages.push({
+          role: m.role,
+          content: m.content || null,
+          tool_calls: m.toolCalls.map((tc) => ({
+            id: tc.id,
+            type: "function",
+            function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+          })),
+        });
       } else {
         messages.push({ role: m.role, content: m.content });
       }
@@ -87,6 +98,9 @@ export class OpenAIProvider extends BaseProviderAdapter {
     let finishReason: ChatResponseChunk["finishReason"];
     let usage: ChatResponseChunk["usage"];
     let model: string | undefined;
+    // Only the first chunk of a tool call carries its id; the rest carry the
+    // index alone.
+    const toolIds = new Map<number, string>();
 
     for await (const event of readSseStream(body, signal)) {
       if (!event || event === "[DONE]") continue;
@@ -126,9 +140,12 @@ export class OpenAIProvider extends BaseProviderAdapter {
         if (delta.content) yield { delta: delta.content };
         if (delta.reasoning_content) yield { delta: `\u0000think:${delta.reasoning_content}` };
         for (const tc of delta.tool_calls ?? []) {
+          const index = tc.index ?? 0;
+          const id = tc.id || toolIds.get(index) || toolCallId();
+          toolIds.set(index, id);
           yield {
             toolCall: {
-              id: tc.id ?? "tool_call",
+              id,
               name: tc.function?.name ?? "",
               arguments: tc.function?.arguments ?? "",
             },
@@ -175,6 +192,7 @@ interface OpenAIEvent {
       content?: string;
       reasoning_content?: string;
       tool_calls?: Array<{
+        index?: number;
         id?: string;
         function?: { name?: string; arguments?: string };
       }>;
