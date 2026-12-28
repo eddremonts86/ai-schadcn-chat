@@ -46,11 +46,11 @@ function CopyButton({ getText }: { getText: () => string }) {
           /* ignore */
         }
       }}
-      className="h-7 gap-1.5 px-2 text-[11px] font-medium text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+      className="h-7 gap-1.5 px-2 text-[11px] font-medium text-white/70 hover:bg-white/10 hover:text-white"
     >
       {copied ? (
         <>
-          <Check className="size-3 text-success" /> {l.copied}
+          <Check className="size-3" /> {l.copied}
         </>
       ) : (
         <>
@@ -251,16 +251,16 @@ export const Markdown = memo(function Markdown({
           pre: ({ children }) => {
             const lang = extractLang(children);
             return (
-              <div className="group/code my-3 overflow-hidden rounded-xl border border-border bg-[oklch(0.16_0.02_285)] shadow-sm">
+              <div className="group/code my-3 overflow-hidden rounded-xl border border-border bg-[var(--chat-code-bg)] shadow-sm">
                 <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-3 py-1.5">
-                  <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-white/50">
+                  <span className="font-mono text-[11px] font-medium uppercase tracking-wide text-white/70">
                     {lang || <CodeLabel />}
                   </span>
                   {enableCopyButtons && (
                     <CopyButton getText={() => nodeToText(children)} />
                   )}
                 </div>
-                <pre className="overflow-x-auto px-4 py-3 text-[0.8125rem] leading-relaxed text-white/90 [&_code]:bg-transparent [&_code]:p-0">
+                <pre className="overflow-x-auto px-4 py-3 text-[0.8125rem] leading-relaxed text-[color:var(--chat-code-fg)] [&_code]:bg-transparent [&_code]:p-0">
                   {children}
                 </pre>
               </div>

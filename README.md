@@ -61,10 +61,17 @@ pnpm add react react-dom
 
 ## Quick start
 
+The chat uses your app's Tailwind and [shadcn/ui theme](https://ui.shadcn.com/docs/theming). With Tailwind 4, add one line to your main CSS file, after Tailwind:
+
+```css
+@import "tailwindcss";
+@import "@edd_remonts/ai-schadcn-chat/tailwind.css";
+```
+
+It brings the chat's own styles and tells Tailwind to generate the classes the chat uses, which it does not look for inside `node_modules`. For Tailwind 3, see [Theming](#theming).
+
 ```tsx
 import { ChatPanel, defaultConfig } from "@edd_remonts/ai-schadcn-chat";
-// Import the bundled stylesheet once in your app root.
-import "@edd_remonts/ai-schadcn-chat/styles.css";
 
 export function App() {
   // defaultConfig() reads VITE_MINIMAX_API_KEY (or MINIMAX_API_KEY) from
@@ -200,6 +207,7 @@ Every key is optional; sensible defaults ship.
 | `maxFileSizeMb`              | `number`                              | `10`                 |
 | `acceptedFileTypes`          | `string[]`                            | images + pdf + text  |
 | `theme`                      | `"light" \| "dark" \| "system"`       | `"system"`           |
+| `showThemeToggle`            | `boolean`                             | `true` with `"system"` |
 | `accentColor`                | `string` (CSS color)                  | —                    |
 | `fontFamily`                 | `string` (CSS font-family)            | —                    |
 | `density`                    | `"compact" \| "comfortable" \| "spacious"` | `"comfortable"` |
@@ -212,6 +220,45 @@ Every key is optional; sensible defaults ship.
 | `renderFooter`               | `() => ReactNode`                     | —                    |
 
 `layout`, `position`, `className`, `renderHeader` and `renderFooter` are also `ChatPanel` props. The prop wins when both are set.
+
+## Theming
+
+The chat has no palette of its own. It reads your shadcn/ui variables (`--background`, `--card`, `--primary`, `--muted-foreground`, `--border`, …), so it follows your theme and your `.dark` class. The variables must hold complete colors, as shadcn/ui writes them for Tailwind 4:
+
+```css
+:root {
+  --primary: oklch(0.52 0.2 35); /* not "0.52 0.2 35" */
+}
+```
+
+For one panel, use the options of `config.ui`:
+
+- `accentColor` replaces `--primary` inside the panel and picks black or white text for it.
+- `density` sets the space between messages and inside the bubbles.
+- `fontFamily` applies to everything except code.
+- `theme` is `"system"` by default: the panel follows the page. `"dark"` puts the `dark` class on the panel, so it uses your dark variables on a light page. `"light"` does the same with `light`, which needs variables under `.light` in your CSS. Menus and dialogs open outside the panel and keep the theme of the page.
+- `showThemeToggle: false` hides the light/dark switch of the header. The switch changes the `dark` class of the whole page, so hide it if your app has its own.
+
+These variables are optional. Set them in your CSS to change the rest:
+
+| Variable | Used for |
+| --- | --- |
+| `--chat-code-bg`, `--chat-code-fg` | Code blocks |
+| `--chat-success`, `--chat-warning` | Status dots and labels |
+| `--primary-2` | Second color of the gradient |
+
+Code colors use the `hljs-*` class names, so any highlight.js theme replaces the default one.
+
+**Tailwind 3:** import `@edd_remonts/ai-schadcn-chat/styles.css` instead, add `./node_modules/@edd_remonts/ai-schadcn-chat/dist/**/*.js` to `content`, and define the colors from complete variables, for example `primary: "color-mix(in oklab, var(--primary) calc(<alpha-value> * 100%), transparent)"`.
+
+## Accessibility
+
+- A reply is announced to screen readers once, when it is complete, and not token by token.
+- Every control has a name in the language of the chat and every form field has its label.
+- Message actions appear on hover or keyboard focus, and are always visible on touch screens.
+- Animations stop when the system asks for reduced motion.
+
+Text contrast depends on your variables. The chat uses `--muted-foreground` without lowering its opacity, so it passes when that color passes on your background.
 
 ## Languages
 
@@ -367,7 +414,8 @@ Output goes to `dist/`:
 - `dist/providers/` — Anthropic, OpenAI, OpenAI-compatible adapters
 - `dist/lib/` — `ChatEngine` + helpers
 - `dist/types/` — pure types (framework-agnostic)
-- `dist/styles.css` — bundled Tailwind output
+- `dist/styles.css` — the chat's own styles
+- `dist/tailwind.css` — the same, plus the class list for Tailwind 4
 
 `scripts/postbuild.mjs` rewrites `dist/package.json` to set `"type": "module"` and `"sideEffects": ["**/*.css"]` so consumer bundlers treat the CSS side-effect correctly under both ESM and CJS resolution.
 

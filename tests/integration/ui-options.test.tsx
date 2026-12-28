@@ -1,6 +1,6 @@
 /** Every option of `config.ui` that has no test elsewhere does what the README says. */
-import { expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
 import {
   ChatPanel,
@@ -18,6 +18,12 @@ const base = {
   model: { id: "m" },
   persistKey: false,
 } as ChatConfig;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  document.documentElement.className = "";
+});
 
 const history: ChatMessage[] = [
   { id: "1", role: "user", content: "question", status: "complete", createdAt: 1 },
@@ -119,4 +125,48 @@ it("turns remote images into links when they are off", () => {
 
   rerender(<Markdown>{source}</Markdown>);
   expect(container.querySelectorAll("img")).toHaveLength(5);
+});
+
+it("applies the appearance options to the panel only", () => {
+  const root = show({ accentColor: "#ff6b6b", fontFamily: "Inter", density: "compact", theme: "dark" });
+  expect(root.style.getPropertyValue("--primary")).toBe("#ff6b6b");
+  expect(root.style.fontFamily).toBe("Inter");
+  expect(root).toHaveAttribute("data-density", "compact");
+  expect(root).toHaveClass("dark");
+  expect(document.documentElement).not.toHaveClass("dark");
+  expect(screen.queryByRole("button", { name: /dark mode/i })).toBeNull();
+});
+
+it("leaves the theme of the page alone until the reader uses the switch",  () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  show({});
+  expect(document.documentElement).not.toHaveClass("dark");
+  fireEvent.click(screen.getByRole("button", { name: /dark mode/i }));
+  expect(document.documentElement).toHaveClass("dark");
+});
+
+it("announces a reply once, when it is complete", async () => {
+  let answer!: (response: Response) => void;
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => void (answer = resolve)));
+  render(<ChatPanel config={base} />);
+  const status = () => document.querySelector("p[role=status]");
+  expect(status()).toBeEmptyDOMElement();
+
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "hi" } });
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  await waitFor(() => expect(status()).toHaveTextContent("Assistant is typing"));
+
+  const event = JSON.stringify({ choices: [{ delta: { content: "Hello there" }, finish_reason: "stop" }] });
+  await act(async () => answer(new Response(`data: ${event}\n\n`)));
+  await waitFor(() => expect(status()).toHaveTextContent("Hello there"));
+});
+
+it("links every field of the agent form to its label", async () => {
+  render(<ChatPanel config={base} />);
+  fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Manage agents/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "New agent" }));
+  for (const name of ["Icon", "Name", "Description", "System prompt", "Tone", /Starter suggestions/]) {
+    expect(screen.getByLabelText(name)).toBeInTheDocument();
+  }
 });

@@ -196,7 +196,7 @@ export function ChatHeader({ className }: ChatHeaderProps) {
             {ui.title ?? l.defaultTitle}
           </p>
           <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-            <span className="inline-block size-1.5 shrink-0 rounded-full bg-success shadow-[0_0_6px_currentColor]" />
+            <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--chat-success)]" />
             <span className="truncate">
               {ui.subtitle ?? (cfg.model.label || cfg.model.id || l.ready)}
             </span>
@@ -368,7 +368,9 @@ export function ChatHeader({ className }: ChatHeaderProps) {
           </DropdownMenu>
         )}
 
-        <ThemeToggle className="rounded-lg text-muted-foreground hover:text-foreground" />
+        {(ui.showThemeToggle ?? (ui.theme ?? "system") === "system") && (
+          <ThemeToggle className="rounded-lg text-muted-foreground hover:text-foreground" />
+        )}
 
         {showToolCalls && <ToolCallsBadge />}
 
@@ -471,7 +473,7 @@ function ConversationList() {
                   e.stopPropagation();
                   chat.deleteConversation(c.id);
                 }}
-                className="size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/10 hover:text-destructive group-hover/conv:opacity-100"
+                className="size-7 shrink-0 text-muted-foreground [@media(hover:hover)]:opacity-0 transition-opacity focus-visible:opacity-100 hover:bg-foreground/10 hover:text-destructive group-hover/conv:opacity-100"
               >
                 <Trash2 className="size-3.5" />
               </Button>

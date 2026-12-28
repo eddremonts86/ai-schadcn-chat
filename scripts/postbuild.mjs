@@ -132,6 +132,8 @@ async function main() {
     process.exit(1);
   }
 
+  await copyFile(resolve(rootDir, "src/styles/tailwind.css"), resolve(distDir, "tailwind.css"));
+
   // The chat components reference .surface-elevated / .surface-tinted. They
   // lived only in the demo, so every other consumer got unstyled bubbles.
   // Append them to the bundled stylesheet and ship them as a subpath too.

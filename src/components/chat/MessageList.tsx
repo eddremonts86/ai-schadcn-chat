@@ -98,7 +98,7 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
           </MessageScrollerViewport>
         ) : (
           <MessageScrollerViewport>
-            <MessageScrollerContent className={cn("mx-auto w-full max-w-3xl gap-5 px-3 py-6 sm:px-5", contentClassName)}>
+            <MessageScrollerContent className={cn("mx-auto w-full max-w-3xl gap-[var(--chat-gap,1.25rem)] px-3 py-6 sm:px-5", contentClassName)}>
               {messages.map((msg, idx) => (
                 <MessageRow
                   key={msg.id}
@@ -118,7 +118,31 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
           <span className="sr-only">{l.scrollToEnd}</span>
         </MessageScrollerButton>
       </MessageScroller>
+      <ReplyAnnouncer key={chat.conversationId} />
     </MessageScrollerProvider>
+  );
+}
+
+/**
+ * Tells screen readers that a reply is on its way, then reads it once it is
+ * complete. The list itself is not a live region: it would read every token.
+ */
+function ReplyAnnouncer() {
+  const { messages, isStreaming } = useChat();
+  const l = useLabels();
+  const lastId = messages.at(-1)?.id;
+  const [replyId, setReplyId] = useState<string>();
+  if (isStreaming && lastId !== replyId) setReplyId(lastId);
+
+  const reply = messages.find((m) => m.id === replyId);
+  let text = "";
+  if (isStreaming) text = l.assistantTyping;
+  else if (reply?.status === "error") text = humanizeError(reply.error, l).title;
+  else if (reply) text = splitReasoning(reply.content).answer;
+  return (
+    <p role="status" className="sr-only">
+      {text}
+    </p>
   );
 }
 
@@ -179,7 +203,7 @@ function WelcomeScreen() {
             variant="outline"
             onClick={() => void chat.send(s)}
             style={{ animationDelay: `${i * 60}ms` }}
-            className="animate-message-in group h-auto justify-start gap-3 whitespace-normal rounded-xl border-border/70 bg-card/60 px-4 py-3 text-left text-sm font-normal transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card hover:shadow-[0_8px_24px_-12px_oklch(var(--glow)/0.4)]"
+            className="animate-message-in group h-auto justify-start gap-3 whitespace-normal rounded-xl border-border/70 bg-card/60 px-4 py-3 text-left text-sm font-normal transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card hover:shadow-md"
           >
             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
               <Sparkles className="size-3.5" />
@@ -270,7 +294,10 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
           (displayText.trim().length > 0 || showThinking) && (
             <Bubble variant={variant} align={align}>
               <BubbleContent
-                className={cn(isUser ? "surface-tinted text-foreground" : "surface-elevated")}
+                className={cn(
+                  "px-[var(--chat-pad-x,1.25rem)] py-[var(--chat-pad-y,1rem)]",
+                  isUser ? "surface-tinted" : "surface-elevated",
+                )}
               >
                 {showThinking ? (
                   <ThinkingDots />
@@ -410,12 +437,12 @@ function MessageActions({
   return (
     <MessageFooter
       className={cn(
-        "w-fit gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100",
+        "w-fit gap-0.5 [@media(hover:hover)]:opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/message:opacity-100",
         align === "end" && "flex-row-reverse self-end",
       )}
     >
       <Button type="button" variant="ghost" size="icon-sm" onClick={copy} aria-label={copied ? l.copied : l.copyMessage} className={btn}>
-        {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+        {copied ? <Check className="size-3.5 text-[color:var(--chat-success)]" /> : <Copy className="size-3.5" />}
       </Button>
       {isAssistant && showRegenerate && (
         <Button type="button" variant="ghost" size="icon-sm" onClick={() => void chat.regenerate()} aria-label={l.regenerate} className={btn}>
@@ -433,7 +460,7 @@ function MessageActions({
         </Button>
       )}
       {showTimestamp && (
-        <span className="px-1.5 text-[11px] tabular-nums text-muted-foreground/70">
+        <span className="px-1.5 text-[11px] tabular-nums text-muted-foreground">
           {formatTime(message.createdAt, chat.config.ui?.locale)}
         </span>
       )}
@@ -469,7 +496,7 @@ function MessageStats({
   if (!tokens && !secs && !message.model) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 px-3 text-[11px] text-muted-foreground/70">
+    <div className="flex flex-wrap items-center gap-3 px-3 text-[11px] text-muted-foreground">
       {message.model && (
         <span
           className="inline-flex items-center gap-1"
@@ -546,17 +573,14 @@ function ThinkingDots() {
   return (
     <span
       className="flex items-center gap-1 py-1"
-      role="status"
+      role="img"
       aria-label={l.assistantTyping}
     >
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="size-2 rounded-full bg-primary"
-          style={{
-            animation: "typing-bounce 1.2s ease-in-out infinite",
-            animationDelay: `${i * 0.18}s`,
-          }}
+          className="chat-typing-dot size-2 rounded-full bg-primary"
+          style={{ animationDelay: `${i * 0.18}s` }}
         />
       ))}
     </span>
@@ -725,11 +749,9 @@ function ErrorCard({
 function bubbleVariantForRole(
   role: Role,
   status: ChatMessage["status"],
-): "default" | "secondary" | "muted" | "destructive" {
+): "plain" | "muted" | "destructive" {
   if (status === "error") return "destructive";
-  if (role === "user") return "default";
-  if (role === "assistant") return "secondary";
-  return "muted";
+  return role === "tool" ? "muted" : "plain";
 }
 
 function AvatarFor({ role }: { role: Role }) {

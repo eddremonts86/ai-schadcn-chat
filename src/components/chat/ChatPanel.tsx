@@ -99,19 +99,33 @@ function ChatSurface({
   const renderHeader = props.renderHeader ?? (hideHeader ? undefined : ui.renderHeader);
   const renderFooter = props.renderFooter ?? ui.renderFooter;
 
-  const inlineVars: Record<string, string> = {};
-  if (ui.accentColor) inlineVars["--chat-accent"] = ui.accentColor;
-  if (ui.fontFamily) inlineVars["--chat-font-family"] = ui.fontFamily;
+  const accent = ui.accentColor && {
+    "--primary": ui.accentColor,
+    "--ring": ui.accentColor,
+    // Black or white text, whichever reads on the accent.
+    "--primary-foreground": "oklch(from var(--primary) clamp(0, (0.62 - l) * 1000, 1) 0 0)",
+  };
 
   return (
     <div
       className={cn(
         LAYOUTS[layout],
         layout === "floating" && CORNERS[position],
+        // The app's own `.dark` tokens, applied to this panel only.
+        (ui.theme === "dark" || ui.theme === "light") && ui.theme,
         ui.className,
         className,
       )}
-      style={{ height: ui.height, width: ui.width, ...style, ...inlineVars } as CSSProperties}
+      data-chat-panel=""
+      style={
+        {
+          height: ui.height,
+          width: ui.width,
+          fontFamily: ui.fontFamily,
+          ...accent,
+          ...style,
+        } as CSSProperties
+      }
       data-density={ui.density ?? "comfortable"}
       data-theme={ui.theme ?? "system"}
     >

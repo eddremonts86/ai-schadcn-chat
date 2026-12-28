@@ -40,9 +40,9 @@
     --shimmer-image,
     linear-gradient(
       var(--shimmer-angle, 20deg),
-      hsl(var(--muted-foreground) / 0) 0%,
-      hsl(var(--muted-foreground) / 0.5) 50%,
-      hsl(var(--muted-foreground) / 0) 100%
+      transparent 0%,
+      color-mix(in oklab, var(--muted-foreground) 50%, transparent) 50%,
+      transparent 100%
     )
   );
   background-size: 200% 100%;
@@ -51,11 +51,11 @@
   background-clip: text;
   -webkit-text-fill-color: var(
     --shimmer-text-fill,
-    hsl(var(--muted-foreground) / 0.5)
+    color-mix(in oklab, var(--muted-foreground) 50%, transparent)
   );
   color: var(
     --shimmer-text-fill,
-    hsl(var(--muted-foreground) / 0.5)
+    color-mix(in oklab, var(--muted-foreground) 50%, transparent)
   );
   animation: tw-shimmer 1.6s linear infinite;
 }

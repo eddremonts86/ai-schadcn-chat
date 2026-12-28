@@ -1,6 +1,6 @@
 {
   "name": "@edd_remonts/ai-schadcn-chat",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "packageManager": "pnpm@11.10.0",
   "description": "A fully-featured, deeply configurable AI chat panel for React 18/19 — works with any Anthropic / OpenAI / OpenAI-compatible API (OpenRouter, MiniMax, etc.)",
   "type": "module",
@@ -67,6 +67,7 @@
       "require": "./dist/types.cjs"
     },
     "./styles.css": "./dist/styles.css",
+    "./tailwind.css": "./dist/tailwind.css",
     "./typeset.css": "./dist/typeset.css",
     "./typeset-presets.css": "./dist/typeset-presets.css",
     "./scroller.css": "./dist/styles/scroller.css",

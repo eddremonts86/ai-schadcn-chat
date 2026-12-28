@@ -76,6 +76,7 @@ export type FormLabelKey =
   | "ui.enableVoiceInput"
   | "ui.enableMarkdown"
   | "ui.enableRemoteImages"
+  | "ui.showThemeToggle"
   | "ui.markdownComponents"
   | "ui.enableCodeHighlight"
   | "ui.enableCopyButtons"
@@ -169,6 +170,7 @@ export const FORM_LABELS: Record<FormLabelKey, string> = {
   "ui.enableVoiceInput": "Enable voice input",
   "ui.enableMarkdown": "Enable markdown",
   "ui.enableRemoteImages": "Load remote images",
+  "ui.showThemeToggle": "Theme switch",
   "ui.markdownComponents": "Markdown components",
   "ui.enableCodeHighlight": "Enable code highlight",
   "ui.enableCopyButtons": "Enable copy buttons",

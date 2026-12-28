@@ -231,9 +231,18 @@ export interface UiConfig {
   enableEditAndResend?: boolean;
   maxFileSizeMb?: number;
   acceptedFileTypes?: string[];
+  /**
+   * "system" (default) follows the page. "dark" and "light" fix the panel by
+   * putting that class on it, so they use the tokens your CSS defines under
+   * `.dark` and `.light`. Menus and dialogs keep the theme of the page.
+   */
   theme?: "light" | "dark" | "system";
+  /** Light/dark switch in the header, which changes the whole page. Defaults to true, or false when `theme` is fixed. */
+  showThemeToggle?: boolean;
+  /** Any CSS color. Replaces `--primary` inside the panel. */
   accentColor?: string;
   fontFamily?: string;
+  /** Space between messages and inside the bubbles. Defaults to "comfortable". */
   density?: "compact" | "comfortable" | "spacious";
   // The options below have a matching `ChatPanel` prop, which wins over them.
   layout?: ChatLayout;
