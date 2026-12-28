@@ -349,7 +349,11 @@ function EditView({
         </Field>
 
         <Field label={l.tone}>
-          <Select value={draft.tone} onValueChange={(v) => set("tone", v)}>
+          <Select
+            items={TONES.map((t) => ({ value: t.value, label: t.label(l) }))}
+            value={draft.tone}
+            onValueChange={(v) => v && set("tone", v)}
+          >
             <SelectTrigger>
               <SelectValue placeholder={l.selectTone} />
             </SelectTrigger>

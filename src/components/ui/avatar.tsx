@@ -1,6 +1,7 @@
-import * as AvatarPrimitive from "@radix-ui/react-avatar";
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
+import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
+import { forwardRef, type ElementRef } from "react";
 import { cn } from "../../lib/utils.js";
+import type { PartProps } from "./types.js";
 
 export const avatarClasses = "relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full";
 export const avatarImageClasses = "aspect-square h-full w-full";
@@ -31,7 +32,7 @@ export const avatarForeground = (seed?: string): string => {
 
 export const AvatarRoot = forwardRef<
   ElementRef<typeof AvatarPrimitive.Root>,
-  ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>
+  PartProps<typeof AvatarPrimitive.Root>
 >(({ className, ...props }, ref) => (
   <AvatarPrimitive.Root
     ref={ref}
@@ -43,7 +44,7 @@ AvatarRoot.displayName = "AvatarRoot";
 
 export const AvatarImage = forwardRef<
   ElementRef<typeof AvatarPrimitive.Image>,
-  ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
+  PartProps<typeof AvatarPrimitive.Image>
 >(({ className, ...props }, ref) => (
   <AvatarPrimitive.Image
     ref={ref}
@@ -55,7 +56,7 @@ AvatarImage.displayName = "AvatarImage";
 
 export const AvatarFallback = forwardRef<
   ElementRef<typeof AvatarPrimitive.Fallback>,
-  ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
+  PartProps<typeof AvatarPrimitive.Fallback>
 >(({ className, ...props }, ref) => (
   <AvatarPrimitive.Fallback
     ref={ref}

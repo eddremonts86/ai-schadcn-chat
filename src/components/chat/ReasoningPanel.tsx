@@ -34,21 +34,23 @@ export function ReasoningPanel({ reasoning, active }: ReasoningPanelProps) {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="w-fit max-w-full">
-      <CollapsibleTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="group/think h-7 gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-        >
-          <Lightbulb className={cn("size-3.5", active && "text-primary")} />
-          {active ? (
-            <span className="shimmer">{l.thinking}</span>
-          ) : (
-            l.thoughtProcess
-          )}
-          <ChevronRight className="size-3 opacity-60 transition-transform group-data-[state=open]/think:rotate-90" />
-        </Button>
+      <CollapsibleTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="group/think h-7 gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+          />
+        }
+      >
+        <Lightbulb className={cn("size-3.5", active && "text-primary")} />
+        {active ? (
+          <span className="shimmer">{l.thinking}</span>
+        ) : (
+          l.thoughtProcess
+        )}
+        <ChevronRight className="size-3 opacity-60 transition-transform group-data-[panel-open]/think:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-1 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground scrollbar-thin">

@@ -1,5 +1,5 @@
 /**
- * MessageMarker — sourced from `apps/v4/styles/radix-rhea/ui/marker.tsx` in
+ * MessageMarker — sourced from `apps/v4/styles/base-rhea/ui/marker.tsx` in
  * the official `shadcn-ui/ui` repo (https://github.com/shadcn-ui/ui).
  *
  * File renamed `marker.tsx` → `MessageMarker.tsx` so the public API of this
@@ -8,11 +8,11 @@
  *
  * Source paths in the original module were remapped:
  *   - `@/lib/utils`     → `../../lib/utils.js`
- *   - `radix-ui` (Slot) → `@radix-ui/react-slot`
  */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "@radix-ui/react-slot";
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
 
 import { cn } from "../../lib/utils.js";
 // Side-effect: load the shimmer + marker CSS so consumers do not have
@@ -40,22 +40,18 @@ const markerVariants = cva(
 function Marker({
   className,
   variant = "default",
-  asChild = false,
+  render,
   ...props
-}: React.ComponentProps<"div"> &
-  VariantProps<typeof markerVariants> & {
-    asChild?: boolean;
-  }) {
-  const Comp = asChild ? Slot : "div";
-
-  return (
-    <Comp
-      data-slot="marker"
-      data-variant={variant}
-      className={cn(markerVariants({ variant, className }))}
-      {...props}
-    />
-  );
+}: useRender.ComponentProps<"div"> & VariantProps<typeof markerVariants>) {
+  return useRender({
+    defaultTagName: "div",
+    render,
+    state: { slot: "marker", variant },
+    props: mergeProps<"div">(
+      { className: cn(markerVariants({ variant, className })) },
+      props,
+    ),
+  });
 }
 
 function MarkerIcon({ className, ...props }: React.ComponentProps<"span">) {

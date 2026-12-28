@@ -57,14 +57,6 @@ export default {
         sm: "calc(var(--radius) - 8px)",
       },
       keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
         "thinking-dot": {
           "0%, 60%, 100%": { opacity: "0.3", transform: "scale(0.85)" },
           "30%": { opacity: "1", transform: "scale(1)" },
@@ -83,8 +75,6 @@ export default {
         },
       },
       animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
         "thinking-dot": "thinking-dot 1.4s ease-in-out infinite both",
         "fade-in": "fade-in 200ms ease-out",
         "slide-up": "slide-up 250ms cubic-bezier(0.16, 1, 0.3, 1)",

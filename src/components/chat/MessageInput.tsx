@@ -1,9 +1,9 @@
 /**
  * MessageInput — thin local adapter built on top of the official shadcn
- * `Attachment` component (from `radix-rhea`).
+ * `Attachment` component (from `base-rhea`).
  *
  * The official `shadcn-ui/ui` repo does not ship a `message-input` block
- * itself; instead, the radix docs (message.mdx, attachment.mdx) show
+ * itself; instead, the shadcn docs (message.mdx, attachment.mdx) show
  * consumers composing `Input` + `InputGroup` + `Button` + `Attachment`.
  * This component is the same composition, themed for ai-schadcn-chat:
  *
@@ -378,18 +378,21 @@ export function MessageInput(props: MessageInputProps) {
                 accept={(ui.acceptedFileTypes ?? []).join(",")}
               />
               <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-9 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label={l.attachFiles}
-                    disabled={disabled}
-                  >
-                    <Paperclip className="size-[18px]" />
-                  </Button>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-9 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
+                      onClick={() => fileInputRef.current?.click()}
+                      aria-label={l.attachFiles}
+                      aria-description={l.attachFilesTooltip}
+                      disabled={disabled}
+                    />
+                  }
+                >
+                  <Paperclip className="size-[18px]" />
                 </TooltipTrigger>
                 <TooltipContent>
                   {l.attachFilesTooltip}
@@ -400,28 +403,30 @@ export function MessageInput(props: MessageInputProps) {
 
           {enableVoiceInput && voice.supported && (
             <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant={voice.listening ? "destructive" : "ghost"}
-                  size="icon"
-                  className={cn(
-                    "size-9 shrink-0 rounded-xl text-muted-foreground hover:text-foreground",
-                    voice.listening && "ring-2 ring-primary/60 animate-pulse",
-                  )}
-                  onClick={() => {
-                    if (voice.listening) voice.stop();
-                    else voice.start();
-                  }}
-                  aria-label={voice.listening ? l.stopDictation : l.startDictation}
-                  disabled={disabled}
-                >
-                  {voice.listening ? (
-                    <MicOff className="size-[18px]" />
-                  ) : (
-                    <Mic className="size-[18px]" />
-                  )}
-                </Button>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant={voice.listening ? "destructive" : "ghost"}
+                    size="icon"
+                    className={cn(
+                      "size-9 shrink-0 rounded-xl text-muted-foreground hover:text-foreground",
+                      voice.listening && "ring-2 ring-primary/60 animate-pulse",
+                    )}
+                    onClick={() => {
+                      if (voice.listening) voice.stop();
+                      else voice.start();
+                    }}
+                    aria-label={voice.listening ? l.stopDictation : l.startDictation}
+                    disabled={disabled}
+                  />
+                }
+              >
+                {voice.listening ? (
+                  <MicOff className="size-[18px]" />
+                ) : (
+                  <Mic className="size-[18px]" />
+                )}
               </TooltipTrigger>
               <TooltipContent>
                 {voice.listening ? l.stopDictation : l.startDictation}
@@ -618,19 +623,21 @@ function ModelSwitcher({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="hidden h-9 shrink-0 gap-1 rounded-xl border border-border/60 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
-          aria-label={l.selectModel}
-        >
-          <span className="max-w-[120px] truncate font-mono text-[11px]">
-            {currentModelId || l.selectModel}
-          </span>
-          <ChevronDown className="size-3 opacity-60" />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="hidden h-9 shrink-0 gap-1 rounded-xl border border-border/60 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
+            aria-label={l.selectModel}
+          />
+        }
+      >
+        <span className="max-w-[120px] truncate font-mono text-[11px]">
+          {currentModelId || l.selectModel}
+        </span>
+        <ChevronDown className="size-3 opacity-60" />
       </PopoverTrigger>
       <PopoverContent align="end" aria-label={l.selectModel} className="w-80 p-0">
         <div className="border-b p-2">

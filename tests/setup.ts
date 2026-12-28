@@ -63,7 +63,7 @@ if (typeof globalThis !== "undefined") {
     // @ts-expect-error - assigning to globalThis for jsdom
     globalThis.IntersectionObserver = MockIntersectionObserver;
   }
-  // jsdom doesn't ship scrollIntoView. Radix's anchor-positioning code
+  // jsdom doesn't ship scrollIntoView. Base UI's list navigation
   // calls it during measurement; without the shim, mounting any
   // popover/dropdown in a test throws "candidate?.scrollIntoView is
   // not a function".

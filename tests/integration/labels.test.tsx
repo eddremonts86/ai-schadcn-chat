@@ -72,7 +72,7 @@ describe.each([
     const english = englishOnly(labels);
     const leftovers = () => visibleTexts().filter((t) => english.has(t));
     const openMenu = (name: string) =>
-      fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+      fireEvent.click(screen.getByRole("button", { name }));
 
     expect(leftovers()).toEqual([]);
 
@@ -122,7 +122,7 @@ describe("changing ui at runtime", () => {
 
   it("translates the built-in agent that is in use", async () => {
     const { rerender } = render(app({}));
-    fireEvent.keyDown(screen.getByRole("button", { name: labelsEn.more }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: labelsEn.more }));
     fireEvent.click(screen.getByRole("menuitem", { name: labelsEn.manageAgents }));
     fireEvent.click(await screen.findByText(labelsEn.agentCoderName));
     expect(chat.config.ui?.title).toBe(labelsEn.agentCoderName);

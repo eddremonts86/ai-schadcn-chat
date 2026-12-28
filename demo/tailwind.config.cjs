@@ -100,14 +100,6 @@ const config = {
           "20%": { opacity: "1" },
           "100%": { opacity: "0" },
         },
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
         shimmer: {
           "0%": { "background-position": "-200% 0" },
           "100%": { "background-position": "200% 0" },
@@ -121,8 +113,6 @@ const config = {
         "slide-up": "slide-up 200ms ease-out both",
         "caret-blink": "caret-blink 1s ease-in-out infinite",
         "caret-flash": "caret-flash 700ms ease-out",
-        "accordion-down": "accordion-down 200ms ease-out",
-        "accordion-up": "accordion-up 200ms ease-out",
       },
     },
   },

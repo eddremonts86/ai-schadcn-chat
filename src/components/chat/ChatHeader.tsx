@@ -30,6 +30,7 @@ import { Button } from "../ui/button.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -208,40 +209,44 @@ export function ChatHeader({ className }: ChatHeaderProps) {
         {/* Agents menu */}
         {showModelSelector && (
           <DropdownMenu open={agentsOpen} onOpenChange={setAgentsOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="hidden h-8 max-w-[180px] gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
-              >
-                <span className="text-sm leading-none">
-                  {activeAgent?.icon ?? "✨"}
-                </span>
-                <span className="truncate">
-                  {activeAgent?.name ?? cfg.personality?.name ?? l.agent}
-                </span>
-                <ChevronDown className="size-3 shrink-0 opacity-50" />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="hidden h-8 max-w-[180px] gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
+                />
+              }
+            >
+              <span className="text-sm leading-none">
+                {activeAgent?.icon ?? "✨"}
+              </span>
+              <span className="truncate">
+                {activeAgent?.name ?? cfg.personality?.name ?? l.agent}
+              </span>
+              <ChevronDown className="size-3 shrink-0 opacity-50" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuLabel>{l.agents}</DropdownMenuLabel>
-              <div className="max-h-64 overflow-y-auto">
-                {agents.map((a) => (
-                  <DropdownMenuItem
-                    key={a.id}
-                    onClick={() => applyAgent(a)}
-                    className="gap-2"
-                  >
-                    <span className="text-base leading-none">
-                      {a.icon ?? "🤖"}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{a.name}</span>
-                    {a.id === activeAgent?.id && (
-                      <Check className="size-3.5 shrink-0 text-primary" />
-                    )}
-                  </DropdownMenuItem>
-                ))}
-              </div>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{l.agents}</DropdownMenuLabel>
+                <div className="max-h-64 overflow-y-auto">
+                  {agents.map((a) => (
+                    <DropdownMenuItem
+                      key={a.id}
+                      onClick={() => applyAgent(a)}
+                      className="gap-2"
+                    >
+                      <span className="text-base leading-none">
+                        {a.icon ?? "🤖"}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{a.name}</span>
+                      {a.id === activeAgent?.id && (
+                        <Check className="size-3.5 shrink-0 text-primary" />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </div>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => openManager(true)}>
                 <Plus className="size-3.5" />
@@ -259,63 +264,70 @@ export function ChatHeader({ className }: ChatHeaderProps) {
         {showDocumentPicker && (
           <DropdownMenu open={docsOpen} onOpenChange={setDocsOpen}>
             <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              <TooltipTrigger
+                render={
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        aria-description={l.docsTooltip}
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                      />
+                    }
+                  />
+                }
+              >
+                <FileText className="size-3.5" />
+                <span className="max-sm:sr-only">{l.docs}</span>
+                {docCount > 0 && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-0.5 h-4 min-w-4 justify-center rounded-full px-1 text-[9px] tabular-nums"
                   >
-                    <FileText className="size-3.5" />
-                    <span className="hidden sm:inline">{l.docs}</span>
-                    {docCount > 0 && (
-                      <Badge
-                        variant="secondary"
-                        className="ml-0.5 h-4 min-w-4 justify-center rounded-full px-1 text-[9px] tabular-nums"
-                      >
-                        {docCount}
-                      </Badge>
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
+                    {docCount}
+                  </Badge>
+                )}
               </TooltipTrigger>
               <TooltipContent>
                 {l.docsTooltip}
               </TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuLabel>{l.contextDocuments}</DropdownMenuLabel>
-              {builtInDocs.map((d) => {
-                const active = (cfg.documents ?? []).some(
-                  (x: PromptDocument) => x.id === d.id,
-                );
-                return (
-                  <DropdownMenuItem
-                    key={d.id}
-                    onClick={() => toggleDoc(d)}
-                    className="items-start gap-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2 truncate">
-                        {d.name}
-                        {active && (
-                          <Badge
-                            variant="secondary"
-                            className="ml-auto text-[9px]"
-                          >
-                            {l.docOn}
-                          </Badge>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{l.contextDocuments}</DropdownMenuLabel>
+                {builtInDocs.map((d) => {
+                  const active = (cfg.documents ?? []).some(
+                    (x: PromptDocument) => x.id === d.id,
+                  );
+                  return (
+                    <DropdownMenuItem
+                      key={d.id}
+                      onClick={() => toggleDoc(d)}
+                      className="items-start gap-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 truncate">
+                          {d.name}
+                          {active && (
+                            <Badge
+                              variant="secondary"
+                              className="ml-auto text-[9px]"
+                            >
+                              {l.docOn}
+                            </Badge>
+                          )}
+                        </span>
+                        {d.description && (
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {d.description}
+                          </p>
                         )}
-                      </span>
-                      {d.description && (
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {d.description}
-                        </p>
-                      )}
-                    </div>
-                  </DropdownMenuItem>
-                );
-              })}
+                      </div>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <p className="px-2 py-1.5 text-xs text-muted-foreground">
                 {l.docsHint}
@@ -328,16 +340,18 @@ export function ChatHeader({ className }: ChatHeaderProps) {
 
         {/* New chat — direct action */}
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="rounded-lg text-muted-foreground hover:text-foreground"
-              aria-label={l.newChat}
-              onClick={() => chat.newConversation()}
-            >
-              <MessageSquarePlus className="size-4" />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-lg text-muted-foreground hover:text-foreground"
+                aria-label={l.newChat}
+                onClick={() => chat.newConversation()}
+              />
+            }
+          >
+            <MessageSquarePlus className="size-4" />
           </TooltipTrigger>
           <TooltipContent>{l.newChat}</TooltipContent>
         </Tooltip>
@@ -346,24 +360,30 @@ export function ChatHeader({ className }: ChatHeaderProps) {
         {enableConversationHistory && (
           <DropdownMenu>
             <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="rounded-lg text-muted-foreground hover:text-foreground"
-                    aria-label={l.conversationHistory}
-                  >
-                    <History className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
+              <TooltipTrigger
+                render={
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-lg text-muted-foreground hover:text-foreground"
+                        aria-label={l.conversationHistory}
+                      />
+                    }
+                  />
+                }
+              >
+                <History className="size-4" />
               </TooltipTrigger>
               <TooltipContent>{l.history}</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuLabel>{l.conversationHistory}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <ConversationList />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{l.conversationHistory}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <ConversationList />
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -376,15 +396,17 @@ export function ChatHeader({ className }: ChatHeaderProps) {
 
         {/* Overflow */}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="rounded-lg text-muted-foreground hover:text-foreground"
-              aria-label={l.more}
-            >
-              <MoreHorizontal className="size-4" />
-            </Button>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-lg text-muted-foreground hover:text-foreground"
+                aria-label={l.more}
+              />
+            }
+          >
+            <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => openManager(false)}>
@@ -491,14 +513,16 @@ function ToolCallsBadge() {
   if (count === 0) return null;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <div
-          className="inline-flex h-7 items-center gap-1 rounded-lg border border-border/60 bg-card/60 px-2 text-xs font-medium text-muted-foreground"
-          aria-label={l.toolCallsInProgress(count)}
-        >
-          <Wrench className="size-3.5 animate-pulse" />
-          <span className="font-mono">{count}</span>
-        </div>
+      <TooltipTrigger
+        render={
+          <div
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-border/60 bg-card/60 px-2 text-xs font-medium text-muted-foreground"
+            aria-label={l.toolCallsInProgress(count)}
+          />
+        }
+      >
+        <Wrench className="size-3.5 animate-pulse" />
+        <span className="font-mono">{count}</span>
       </TooltipTrigger>
       <TooltipContent>
         {l.toolCallsInProgress(count)}

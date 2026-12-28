@@ -59,7 +59,7 @@ export function ConfigReference(): ReactElement {
                 <TabsTrigger
                   key={section.id}
                   value={section.id}
-                  className="data-[state=active]:bg-background data-[state=active]:shadow-sm"
+                  className="data-[active]:bg-background data-[active]:shadow-sm"
                 >
                   {section.label}
                   <span className="ml-1.5 rounded-full bg-background/60 px-1.5 py-0 font-mono text-[10px] text-muted-foreground">

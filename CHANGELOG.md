@@ -2,6 +2,27 @@
 
 This package follows [Semantic Versioning](https://semver.org). From 1.0.0, a change that can break an app only comes in a major version. The public API is what the package entry points export, the `ui` options in the README, the CSS files in `exports` and the `--chat-*` variables. Class names inside the components are not part of it.
 
+## 2.0.0
+
+The components are now built on [Base UI](https://base-ui.com) instead of Radix, like new shadcn/ui projects. Apps that only use `ChatPanel` and its config do not have to change anything. If you use the exported building blocks (`Button`, `Dialog`, `Select`, …), read the [migration guide](./docs/migration-2.0.md).
+
+### Changed
+
+- **Breaking:** the building blocks take Base UI props. `asChild` is now `render`, and the state attributes are `data-open`, `data-checked` and `data-active` instead of `data-state`.
+- **Breaking:** `DropdownMenuLabel` must be inside a `DropdownMenuGroup`, and `SelectLabel` inside a `SelectGroup`.
+- **Breaking:** `SelectValue` shows the raw value unless `Select` gets `items`.
+- One dependency, `@base-ui/react`, replaces 14 `@radix-ui` packages.
+- `ChatPanel` with its dependencies weighs about 242 KB gzip instead of 218.
+
+### Fixed
+
+- The Docs button in the header has a name for screen readers on narrow screens.
+- Menu headings name their group for screen readers.
+
+### Removed
+
+- **Breaking:** `PopoverAnchor`. Pass `anchor` to `PopoverContent`.
+
 ## 1.0.0
 
 Brings together everything since 0.3.1, the last version on npm before it. Coming from 0.3.x, read the [migration guide](./docs/migration-1.0.md).

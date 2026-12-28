@@ -4,11 +4,13 @@ import { GithubIcon } from "./icons/GithubIcon";
 import { Menu, X } from "lucide";
 import {
   Button,
+  buttonVariants,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@edd_remonts/ai-schadcn-chat/components";
+import { cn } from "@edd_remonts/ai-schadcn-chat/lib";
 import { NAV_LINKS, NPM_URL, REPO_URL } from "../content/site";
 import { useScrollToId } from "../hooks/useScrollToId";
 import { Morph } from "./MorphIcon";
@@ -41,41 +43,47 @@ export function SiteNav() {
         </nav>
 
         <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            asChild
-            className="hidden text-muted-foreground hover:text-foreground sm:inline-flex"
+          <a
+            href={NPM_URL}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="View on npm"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon-sm" }),
+              "hidden text-muted-foreground hover:text-foreground sm:inline-flex",
+            )}
           >
-            <a href={NPM_URL} target="_blank" rel="noreferrer" aria-label="View on npm">
-              <Package className="size-4" />
-            </a>
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            asChild
-            className="hidden text-muted-foreground hover:text-foreground sm:inline-flex"
+            <Package className="size-4" />
+          </a>
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="View on GitHub"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon-sm" }),
+              "hidden text-muted-foreground hover:text-foreground sm:inline-flex",
+            )}
           >
-            <a href={REPO_URL} target="_blank" rel="noreferrer" aria-label="View on GitHub">
-              <GithubIcon className="size-4" />
-            </a>
-          </Button>
+            <GithubIcon className="size-4" />
+          </a>
           <Button size="sm" onClick={() => scrollToId("live-demo")} className="gap-1.5">
             Try it live
           </Button>
 
           {/* Mobile: nav links + npm/GitHub collapse into one menu. */}
           <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Open menu"
-                className="text-muted-foreground hover:text-foreground sm:hidden"
-              >
-                <Morph icon={menuOpen ? X : Menu} className="size-4" />
-              </Button>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Open menu"
+                  className="text-muted-foreground hover:text-foreground sm:hidden"
+                />
+              }
+            >
+              <Morph icon={menuOpen ? X : Menu} className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               {NAV_LINKS.map((link) => (
@@ -83,15 +91,11 @@ export function SiteNav() {
                   {link.label}
                 </DropdownMenuItem>
               ))}
-              <DropdownMenuItem asChild>
-                <a href={NPM_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2">
-                  <Package className="size-3.5" /> npm
-                </a>
+              <DropdownMenuItem render={<a href={NPM_URL} target="_blank" rel="noreferrer" />}>
+                <Package className="size-3.5" /> npm
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href={REPO_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2">
-                  <GithubIcon className="size-3.5" /> GitHub
-                </a>
+              <DropdownMenuItem render={<a href={REPO_URL} target="_blank" rel="noreferrer" />}>
+                <GithubIcon className="size-3.5" /> GitHub
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
