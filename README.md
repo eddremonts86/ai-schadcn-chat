@@ -318,6 +318,12 @@ The underlying `<Markdown />` component accepts a `components` prop that maps to
 
 This is on the roadmap for the next minor release.
 
+## Performance
+
+- While a reply streams, only its own message renders again, so the cost of a token does not grow with the length of the chat.
+- `useChat()` returns the messages, so a component that calls it renders on every token. If yours only needs the config or the actions, call `useChatSettings()`: it returns the same object without `messages` and `isStreaming`.
+- The agent and provider managers load the first time they are opened.
+
 ## Persistence
 
 Conversations are persisted to `localStorage` automatically when `persistKey` is set (default: `"ai-schadcn-chat:default"`). Pass `persistKey: false` to disable. Switching `persistKey` at runtime switches the storage namespace — handy for multi-user or multi-tenant apps.

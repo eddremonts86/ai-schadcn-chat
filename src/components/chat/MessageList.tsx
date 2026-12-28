@@ -28,8 +28,8 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
-import { useChat } from "../../hooks/useChat.js";
+import { memo, useState } from "react";
+import { useChat, useChatSettings } from "../../hooks/useChat.js";
 import { useLabels } from "../../hooks/useLabels.js";
 import type { ChatLabels } from "../../labels/en.js";
 import { Bubble, BubbleContent } from "./Chatbubble.js";
@@ -56,7 +56,7 @@ import {
   CollapsibleTrigger,
 } from "../ui/collapsible.js";
 import { Markdown } from "./Markdown.js";
-import { useOptionalChat } from "./ChatProvider.js";
+import { useOptionalChatSettings } from "./ChatProvider.js";
 import { ReasoningPanel, splitReasoning } from "./ReasoningPanel.js";
 import { Textarea } from "../ui/input.js";
 import { extractMessageText } from "../../lib/attachments.js";
@@ -100,16 +100,12 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
           <MessageScrollerViewport>
             <MessageScrollerContent className={cn("mx-auto w-full max-w-3xl gap-5 px-3 py-6 sm:px-5", contentClassName)}>
               {messages.map((msg, idx) => (
-                <MessageScrollerItem
+                <MessageRow
                   key={msg.id}
-                  id={msg.id}
-                  scrollAnchor={idx === messages.length - 1}
-                >
-                  <MessageItem
-                    message={msg}
-                    isStreaming={chat.isStreaming && idx === messages.length - 1}
-                  />
-                </MessageScrollerItem>
+                  message={msg}
+                  isLast={idx === messages.length - 1}
+                  isStreaming={chat.isStreaming && idx === messages.length - 1}
+                />
               ))}
             </MessageScrollerContent>
           </MessageScrollerViewport>
@@ -126,8 +122,21 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
   );
 }
 
+/** Memoized: while a reply streams, only its own row renders again. */
+const MessageRow = memo(function MessageRow({
+  message,
+  isLast,
+  isStreaming,
+}: MessageItemProps & { isLast: boolean }) {
+  return (
+    <MessageScrollerItem id={message.id} scrollAnchor={isLast}>
+      <MessageItem message={message} isStreaming={isStreaming} />
+    </MessageScrollerItem>
+  );
+});
+
 function WelcomeScreen() {
-  const chat = useChat();
+  const chat = useChatSettings();
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
 
@@ -187,7 +196,7 @@ interface MessageItemProps {
 }
 
 function MessageItem({ message, isStreaming }: MessageItemProps) {
-  const chat = useChat();
+  const chat = useChatSettings();
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
   const l = useLabels();
@@ -373,7 +382,7 @@ function MessageActions({
   showRegenerate?: boolean;
   showEdit?: boolean;
 }) {
-  const chat = useChat();
+  const chat = useChatSettings();
   const l = useLabels();
   const [copied, setCopied] = useState(false);
   const isAssistant = message.role === "assistant";
@@ -434,7 +443,7 @@ function MessageStats({
   answer: string;
 }) {
   const l = useLabels();
-  const locale = useOptionalChat()?.config.ui?.locale;
+  const locale = useOptionalChatSettings()?.config.ui?.locale;
   const decimal = (n: number, digits: number) =>
     n.toLocaleString(locale ?? "en", {
       minimumFractionDigits: digits,
@@ -555,9 +564,9 @@ function MessageBody({
 }) {
   // Pull the active config (if any) so markdown can pick up the per-chat
   // typeset styling without changing this component's prop signature.
-  // useOptionalChat returns null when the MessageList renders outside a
+  // useOptionalChatSettings returns null when the MessageList renders outside a
   // ChatProvider (e.g. in tests) — we fall back to the legacy look in that case.
-  const chatCtx = useOptionalChat();
+  const chatCtx = useOptionalChatSettings();
   const typeset = chatCtx?.config.ui?.typeset;
   const ui = chatCtx?.config.ui ?? {};
   const enableCodeHighlight = ui.enableCodeHighlight ?? true;

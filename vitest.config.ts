@@ -46,7 +46,7 @@ export default defineConfig({
     server: {
       deps: {
         // Make sure CJS-only deps used in tests are transformed by Vite.
-        inline: [/react-markdown/, /next-mdx-remote/, /remark-gfm/],
+        inline: [/react-markdown/, /remark-gfm/],
       },
     },
   },

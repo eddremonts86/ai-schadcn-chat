@@ -1,5 +1,5 @@
 /**
- * The full chat panel — header + virtualized message list + composer.
+ * The full chat panel — header + message list + composer.
  * Drop this into any layout and you get a complete chat experience.
  */
 import type { CSSProperties, ReactNode } from "react";
@@ -9,7 +9,7 @@ import { ChatComposer } from "./ChatComposer.js";
 import { MessageList } from "./MessageList.js";
 import { cn } from "../../lib/utils.js";
 import type { ChatConfig } from "../../types/chat.js";
-import { ChatProvider, useOptionalChat } from "./ChatProvider.js";
+import { ChatProvider, useOptionalChatSettings } from "./ChatProvider.js";
 
 export interface ChatPanelProps {
   /** Inline config. Mutate at runtime via `useChat().updateConfig`. */
@@ -65,7 +65,7 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
   // engine but the header/list/composer inside this panel read from the
   // inner engine, and the two would silently diverge. When there's no
   // parent provider we create one so the panel works standalone too.
-  const outer = useOptionalChat();
+  const outer = useOptionalChatSettings();
   const tree = (
     <TooltipProvider delayDuration={200}>
       <ChatSurface
@@ -85,7 +85,7 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
 }
 
 /**
- * ChatSurface — the inner panel tree. Reads `useOptionalChat` so it can
+ * ChatSurface — the inner panel tree. Reads `useOptionalChatSettings` so it can
  * apply density/theme/accent/font CSS hooks to its root div based on the
  * active config. Lives in the same file as ChatPanel because it has no
  * value as a standalone component.
@@ -109,7 +109,7 @@ function ChatSurface({
   hideHeader: boolean;
   hideComposer: boolean;
 }) {
-  const chat = useOptionalChat();
+  const chat = useOptionalChatSettings();
   const ui = chat?.config.ui ?? {};
   const density = ui.density ?? "comfortable";
   const theme = ui.theme ?? "system";

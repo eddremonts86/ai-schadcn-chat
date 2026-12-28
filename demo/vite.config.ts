@@ -73,13 +73,11 @@ export default defineConfig({
       "lucide-react",
       "lucide",
       "morphicons/react",
-      "sonner",
       "react-markdown",
       "remark-gfm",
       "rehype-highlight",
       "rehype-raw",
       "rehype-sanitize",
-      "next-mdx-remote",
     ],
   },
 });

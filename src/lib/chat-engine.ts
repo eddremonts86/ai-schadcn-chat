@@ -165,11 +165,21 @@ export class ChatEngine {
    */
   private snapshotCache: ChatMessage[] = [];
   private snapshotDirty = true;
+  /** Last copy handed out per message, so unchanged ones keep their identity. */
+  private messageCopies = new WeakMap<ChatMessage, ChatMessage>();
 
   public getMessagesSnapshot(): ChatMessage[] {
     if (this.snapshotDirty) {
       const msgs = this.conversations.get(this.activeId)?.messages;
-      this.snapshotCache = msgs ? [...msgs] : [];
+      // A streaming message is mutated in place. Copying only the messages that
+      // changed lets the UI skip every other one by comparing references.
+      this.snapshotCache = (msgs ?? []).map((m) => {
+        const previous = this.messageCopies.get(m);
+        if (previous && sameFields(previous, m)) return previous;
+        const copy = { ...m };
+        this.messageCopies.set(m, copy);
+        return copy;
+      });
       this.snapshotDirty = false;
     }
     return this.snapshotCache;
@@ -550,6 +560,13 @@ export class ChatEngine {
 interface ConversationState {
   id: string;
   messages: ChatMessage[];
+}
+
+function sameFields(a: ChatMessage, b: ChatMessage): boolean {
+  const keys = Object.keys(b) as (keyof ChatMessage)[];
+  return (
+    keys.length === Object.keys(a).length && keys.every((k) => Object.is(a[k], b[k]))
+  );
 }
 
 function truncate(text: string, max: number): string {

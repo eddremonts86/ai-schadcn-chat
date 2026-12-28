@@ -27,9 +27,10 @@ import {
   Send,
   Settings2,
   Square,
-  X,
 } from "lucide-react";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -50,7 +51,6 @@ import {
   profileToConfig,
   setActiveProviderId,
 } from "../../lib/providers.js";
-import { ProviderManager } from "./ProviderManager.js";
 import { Button } from "../ui/button.js";
 import { Input, Textarea } from "../ui/input.js";
 import {
@@ -78,6 +78,11 @@ import type {
   ProviderProfile,
 } from "../../types/chat.js";
 import { cn } from "../../lib/utils.js";
+
+/** Loaded the first time it is opened. */
+const ProviderManager = lazy(() =>
+  import("./ProviderManager.js").then((m) => ({ default: m.ProviderManager })),
+);
 
 export interface MessageInputProps {
   /** Optional headless submit handler. When omitted, the input calls
@@ -185,6 +190,7 @@ export function MessageInput(props: MessageInputProps) {
   });
 
   const [providerMgrOpen, setProviderMgrOpen] = useState(false);
+  const [providerMgrLoaded, setProviderMgrLoaded] = useState(false);
   const [providerMgrCreate, setProviderMgrCreate] = useState(false);
   const [activeProviderId, setActiveProvider] = useState<string | null>(() =>
     getActiveProviderId(),
@@ -310,6 +316,7 @@ export function MessageInput(props: MessageInputProps) {
 
   const openProviderMgr = (create: boolean) => {
     setProviderMgrCreate(create);
+    setProviderMgrLoaded(true);
     setProviderMgrOpen(true);
   };
 
@@ -508,13 +515,17 @@ export function MessageInput(props: MessageInputProps) {
         </div>
       )}
 
-      <ProviderManager
-        open={providerMgrOpen}
-        onOpenChange={setProviderMgrOpen}
-        activeProviderId={activeProviderId}
-        onApply={(p) => applyProvider(p)}
-        startInCreate={providerMgrCreate}
-      />
+      {providerMgrLoaded && (
+        <Suspense fallback={null}>
+          <ProviderManager
+            open={providerMgrOpen}
+            onOpenChange={setProviderMgrOpen}
+            activeProviderId={activeProviderId}
+            onApply={(p) => applyProvider(p)}
+            startInCreate={providerMgrCreate}
+          />
+        </Suspense>
+      )}
     </form>
   );
 }

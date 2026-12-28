@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { useOptionalChat } from "../components/chat/ChatProvider.js";
+import { useOptionalChatSettings } from "../components/chat/ChatProvider.js";
 import { labelsEn, type ChatLabels } from "../labels/en.js";
 import type { Agent } from "../types/chat.js";
 
 /** The active UI texts: `ui.labels` over the English defaults. */
 export function useLabels(): ChatLabels {
-  const overrides = useOptionalChat()?.config.ui?.labels;
+  const overrides = useOptionalChatSettings()?.config.ui?.labels;
   return useMemo(
     () => (overrides ? { ...labelsEn, ...overrides } : labelsEn),
     [overrides],
