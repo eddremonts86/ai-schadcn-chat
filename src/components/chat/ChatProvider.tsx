@@ -14,6 +14,7 @@ import type {
   ChatConfig,
   ChatMessage,
   ConversationMeta,
+  UiConfig,
 } from "../../types/chat.js";
 import { ChatEngine as ChatEngineImpl } from "../../lib/chat-engine.js";
 import { buildDefaultMiniMaxConfig } from "../../types/presets.js";
@@ -80,9 +81,16 @@ export function ChatProvider(props: ChatProviderProps): ReactNode {
   // a useMemo, so the identity changes without the contents changing.
   const configRef = useRef<ChatConfig>(props.config);
   useEffect(() => {
-    if (shallowEqual(configRef.current, props.config)) return;
+    const previous = configRef.current;
     configRef.current = props.config;
-    engineRef.current!.updateConfig(props.config);
+    if (!shallowEqual(previous, props.config)) {
+      engineRef.current!.updateConfig(props.config);
+      return;
+    }
+    // `ui` syncs key by key: the user may have switched model or agent since,
+    // and replacing the whole config would undo that.
+    const ui = changedKeys(previous.ui ?? {}, props.config.ui ?? {});
+    if (ui) engineRef.current!.updateConfig((c) => ({ ui: { ...c.ui, ...ui } }));
   }, [props.config]);
 
   // useSyncExternalStore requires the subscribe callback to be stable
@@ -259,4 +267,29 @@ function shallowEqual(a: ChatConfig, b: ChatConfig): boolean {
   if (a.systemPrompt !== b.systemPrompt) return false;
   if (a.temperature !== b.temperature) return false;
   return true;
+}
+
+/** Keys of `next` whose value differs from `prev`; removed keys come back as undefined. */
+function changedKeys(prev: UiConfig, next: UiConfig): Partial<UiConfig> | null {
+  const a = prev as Record<string, unknown>;
+  const b = next as Record<string, unknown>;
+  const changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+    (key) => !sameValue(a[key], b[key]),
+  );
+  return changed.length > 0
+    ? (Object.fromEntries(changed.map((key) => [key, b[key]])) as Partial<UiConfig>)
+    : null;
+}
+
+/** Equality one level deep, enough for `labels`, `suggestions` and `typeset` built inline. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = Object.keys(x);
+  return (
+    keys.length === Object.keys(y).length &&
+    keys.every((key) => Object.is(x[key], y[key]))
+  );
 }

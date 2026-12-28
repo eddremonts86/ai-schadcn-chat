@@ -25,6 +25,7 @@ import {
   AttachmentMedia,
   AttachmentTitle,
 } from "./Attachment.js";
+import { useLabels } from "../../hooks/useLabels.js";
 import { formatBytes } from "../../lib/utils.js";
 import type { AttachmentMeta } from "../../types/chat.js";
 
@@ -56,6 +57,7 @@ export function AttachmentPreview({
   state = "done",
   onRemove,
 }: AttachmentPreviewProps) {
+  const l = useLabels();
   const mime = att.mimeType ?? att.mime ?? "";
   const isImage = mime.startsWith("image/") && Boolean(att.dataUrl);
   const Icon = iconFor(mime);
@@ -87,7 +89,7 @@ export function AttachmentPreview({
       </AttachmentContent>
       {onRemove && (
         <AttachmentActions>
-          <AttachmentAction aria-label="Remove attachment" onClick={onRemove}>
+          <AttachmentAction aria-label={l.removeAttachment} onClick={onRemove}>
             <X className="size-3.5" />
           </AttachmentAction>
         </AttachmentActions>

@@ -135,7 +135,8 @@ export class ChatEngine {
         const existing = metas.get(p.id);
         metas.set(p.id, {
           id: p.id,
-          title: p.title || existing?.title || "New chat",
+          // Older versions stored the English placeholder as the title.
+          title: (p.title === "New chat" ? "" : p.title) || existing?.title || "",
           updatedAt: p.updatedAt,
           messageCount: p.messages.length,
         });
@@ -189,7 +190,7 @@ export class ChatEngine {
     const conv = this.conversations.get(this.activeId);
     if (!conv) return;
     const first = conv.messages.find((m) => m.role === "user");
-    const title = first ? truncate(first.content.replace(/[\n\r]+/g, " "), 60) : "New chat";
+    const title = first ? truncate(first.content.replace(/[\n\r]+/g, " "), 60) : "";
     saveConversation(
       trimPersisted({
         id: conv.id,
@@ -555,10 +556,13 @@ function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-/** Derive a human title from the first user message (ignores JSON markers). */
+/**
+ * Derive a human title from the first user message (ignores JSON markers).
+ * Empty when there is none: the UI shows its own "New chat" label.
+ */
 function deriveTitle(messages: ChatMessage[]): string {
   const first = messages.find((m) => m.role === "user");
-  if (!first) return "New chat";
+  if (!first) return "";
   let content = first.content;
   if (content.startsWith("{")) {
     try {
@@ -577,5 +581,5 @@ function deriveTitle(messages: ChatMessage[]): string {
       /* keep raw */
     }
   }
-  return truncate(content.replace(/[\n\r]+/g, " ").trim(), 60) || "New chat";
+  return truncate(content.replace(/[\n\r]+/g, " ").trim(), 60);
 }

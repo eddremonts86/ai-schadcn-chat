@@ -178,6 +178,8 @@ Every key is optional; sensible defaults ship.
 | `title`                      | `string`                              | `"Chat"`             |
 | `subtitle`                   | `string`                              | —                    |
 | `placeholder`                | `string`                              | `"Ask anything…"`    |
+| `labels`                     | `Partial<ChatLabels>`                 | English              |
+| `locale`                     | `string` (BCP 47 tag)                 | browser              |
 | `emptyState`                 | `ReactNode`                           | —                    |
 | `showModelSelector`          | `boolean`                             | `true`               |
 | `showDocumentPicker`         | `boolean`                             | `true`               |
@@ -207,6 +209,31 @@ Every key is optional; sensible defaults ship.
 | `renderMessage`              | `(msg: ChatMessage) => ReactNode`     | —                    |
 | `renderHeader`               | `() => ReactNode`                     | —                    |
 | `renderFooter`               | `() => ReactNode`                     | —                    |
+
+## Languages
+
+Every fixed text in the UI comes from `ui.labels`. English is the default, and Spanish and Danish ship with the package:
+
+```tsx
+import { ChatPanel, labelsDa, labelsEs } from "@edd_remonts/ai-schadcn-chat";
+
+const languages = {
+  en: { locale: "en" },
+  es: { locale: "es", labels: labelsEs },
+  da: { locale: "da", labels: labelsDa },
+};
+
+<ChatPanel config={{ ...config, ui: { ...config.ui, ...languages[language] } }} />;
+```
+
+Changing the language updates the open chat; messages, the selected model and the text being typed stay as they are.
+
+- `labels` is partial: pass only the texts you want to change, and the rest stay in English. To adjust a translation, spread it: `{ ...labelsEs, newChat: "Nueva consulta" }`.
+- Define the object outside the component (or in a `useMemo`) so it keeps its identity between renders.
+- Texts with data are functions, for example `tokens: (count) => string`. `ChatLabels` lists them all, so a full translation is checked by TypeScript.
+- `locale` formats dates and numbers and sets the dictation language. `labels` does not set it.
+- `ui.title`, `ui.placeholder`, `ui.greeting` and `ui.suggestions` still win over the matching label.
+- `useLabels()` returns the active texts for your own components inside `<ChatProvider>`.
 
 ## Tools / function calling
 

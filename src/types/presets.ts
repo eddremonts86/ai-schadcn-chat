@@ -197,7 +197,6 @@ export function buildDefaultMiniMaxConfig(overrides: Partial<ChatConfig> = {}): 
     persistKey: "ai-schadcn-chat:default",
     ui: {
       title: "Chat",
-      placeholder: "Ask anything…",
       enableFileUpload: true,
       enableMarkdown: true,
       enableMdx: true,

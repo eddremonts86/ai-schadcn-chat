@@ -8,3 +8,4 @@ export {
   type ChatProviderProps,
   type ChatContextValue,
 } from "../components/chat/ChatProvider.js";
+export { useLabels } from "./useLabels.js";

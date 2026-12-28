@@ -30,6 +30,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useChat } from "../../hooks/useChat.js";
+import { useLabels } from "../../hooks/useLabels.js";
+import type { ChatLabels } from "../../labels/en.js";
 import { Bubble, BubbleContent } from "./Chatbubble.js";
 import {
   Message,
@@ -58,7 +60,7 @@ import { useOptionalChat } from "./ChatProvider.js";
 import { ReasoningPanel, splitReasoning } from "./ReasoningPanel.js";
 import { Textarea } from "../ui/input.js";
 import { extractMessageText } from "../../lib/attachments.js";
-import { cn, estimateTokens } from "../../lib/utils.js";
+import { cn, estimateTokens, formatTime } from "../../lib/utils.js";
 import type { ChatError, ChatMessage, Role } from "../../types/chat.js";
 
 export interface MessageListProps {
@@ -69,15 +71,9 @@ export interface MessageListProps {
   contentClassName?: string;
 }
 
-const DEFAULT_SUGGESTIONS = [
-  "Explain a tricky concept simply",
-  "Write and review a code snippet",
-  "Brainstorm ideas with me",
-  "Summarize a long document",
-];
-
 export function MessageList({ className, contentClassName }: MessageListProps) {
   const chat = useChat();
+  const l = useLabels();
   const messages = chat.messages;
 
   // contentSignal fires the provider's auto-scroll effect whenever
@@ -123,6 +119,7 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
           className="size-9 rounded-full surface-elevated text-foreground/80 backdrop-blur"
         >
           <ArrowDown className="size-4" />
+          <span className="sr-only">{l.scrollToEnd}</span>
         </MessageScrollerButton>
       </MessageScroller>
     </MessageScrollerProvider>
@@ -134,8 +131,9 @@ function WelcomeScreen() {
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
 
-  const greeting = ui.greeting ?? "How can I help you today?";
-  const suggestions = ui.suggestions ?? DEFAULT_SUGGESTIONS;
+  const l = useLabels();
+  const greeting = ui.greeting ?? l.greeting;
+  const suggestions = ui.suggestions ?? l.suggestions;
 
   if (ui.emptyState) {
     return (
@@ -155,7 +153,7 @@ function WelcomeScreen() {
         {greeting}
       </h2>
       <p className="mt-2 max-w-md text-pretty text-sm text-muted-foreground">
-        Ask anything, or start with one of these. Powered by{" "}
+        {l.welcomeHint} {l.poweredBy}{" "}
         <span className="font-medium text-foreground">
           {cfg.model.label ?? cfg.model.id}
         </span>
@@ -192,6 +190,7 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
   const chat = useChat();
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
+  const l = useLabels();
   const [editing, setEditing] = useState(false);
   const isError = message.status === "error";
   // Errors are system feedback — always render them on the assistant (left)
@@ -292,7 +291,7 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
                 <MarkerContent>
                   <span className="font-mono">{tc.name}</span>
                   {tc.status === "error"
-                    ? " failed"
+                    ? ` ${l.toolFailed}`
                     : tc.status === "complete"
                       ? ""
                       : " …"}
@@ -333,7 +332,7 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
           <MessageFooter>
             <span className="inline-flex items-center gap-1.5 text-primary">
               <Loader2 className="size-3 animate-spin" />
-              Generating…
+              {l.generating}
             </span>
           </MessageFooter>
         )}
@@ -342,7 +341,7 @@ function MessageItem({ message, isStreaming }: MessageItemProps) {
           <MessageFooter>
             <span className="inline-flex items-center gap-1">
               <Wrench className="size-3" />
-              tool · <span className="font-mono">{message.name}</span>
+              {l.tool} · <span className="font-mono">{message.name}</span>
             </span>
           </MessageFooter>
         )}
@@ -375,6 +374,7 @@ function MessageActions({
   showEdit?: boolean;
 }) {
   const chat = useChat();
+  const l = useLabels();
   const [copied, setCopied] = useState(false);
   const isAssistant = message.role === "assistant";
 
@@ -399,27 +399,27 @@ function MessageActions({
         align === "end" && "flex-row-reverse self-end",
       )}
     >
-      <Button type="button" variant="ghost" size="icon-sm" onClick={copy} aria-label="Copy message" className={btn}>
+      <Button type="button" variant="ghost" size="icon-sm" onClick={copy} aria-label={copied ? l.copied : l.copyMessage} className={btn}>
         {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
       </Button>
       {isAssistant && showRegenerate && (
-        <Button type="button" variant="ghost" size="icon-sm" onClick={() => void chat.regenerate()} aria-label="Regenerate response" className={btn}>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={() => void chat.regenerate()} aria-label={l.regenerate} className={btn}>
           <RotateCcw className="size-3.5" />
         </Button>
       )}
       {isUser && onEdit && showEdit && (
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onEdit} aria-label="Edit message" className={btn}>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onEdit} aria-label={l.editMessage} className={btn}>
           <Pencil className="size-3.5" />
         </Button>
       )}
       {onDelete && (
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onDelete} aria-label="Delete message" className="size-7 text-muted-foreground hover:bg-foreground/10 hover:text-destructive">
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onDelete} aria-label={l.deleteMessage} className="size-7 text-muted-foreground hover:bg-foreground/10 hover:text-destructive">
           <Trash2 className="size-3.5" />
         </Button>
       )}
       {showTimestamp && (
         <span className="px-1.5 text-[11px] tabular-nums text-muted-foreground/70">
-          {formatTime(message.createdAt)}
+          {formatTime(message.createdAt, chat.config.ui?.locale)}
         </span>
       )}
     </MessageFooter>
@@ -433,6 +433,13 @@ function MessageStats({
   message: ChatMessage;
   answer: string;
 }) {
+  const l = useLabels();
+  const locale = useOptionalChat()?.config.ui?.locale;
+  const decimal = (n: number, digits: number) =>
+    n.toLocaleString(locale ?? "en", {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
   const tokens = message.usage?.completionTokens ?? estimateTokens(answer);
   const durMs =
     message.startedAt && message.completedAt
@@ -447,7 +454,7 @@ function MessageStats({
       {message.model && (
         <span
           className="inline-flex items-center gap-1"
-          title={`Generated by ${message.model}`}
+          title={l.generatedBy(message.model)}
         >
           <Bot className="size-3" />
           {message.model}
@@ -456,19 +463,19 @@ function MessageStats({
       {tps !== undefined && (
         <span className="inline-flex items-center gap-1">
           <Gauge className="size-3" />
-          {tps.toFixed(1)} tok/s
+          {l.tokensPerSecond(decimal(tps, 1))}
         </span>
       )}
       {tokens > 0 && (
         <span className="inline-flex items-center gap-1 tabular-nums">
           <Hash className="size-3" />
-          {tokens} tokens
+          {l.tokens(tokens)}
         </span>
       )}
       {secs !== undefined && (
         <span className="inline-flex items-center gap-1 tabular-nums">
           <Clock className="size-3" />
-          {secs.toFixed(2)}s
+          {decimal(secs, 2)}s
         </span>
       )}
     </div>
@@ -484,11 +491,13 @@ function MessageEditor({
   onSave: (next: string) => void;
   onCancel: () => void;
 }) {
+  const l = useLabels();
   const [value, setValue] = useState(initial);
   return (
     <div className="w-full max-w-[80%] self-end">
       <Textarea
         autoFocus
+        aria-label={l.editMessage}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
@@ -502,11 +511,11 @@ function MessageEditor({
       />
       <div className="mt-1.5 flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
+          {l.cancel}
         </Button>
         <Button type="button" size="sm" onClick={() => onSave(value)} className="gap-1.5">
           <Check className="size-3.5" />
-          Save &amp; resend
+          {l.saveAndResend}
         </Button>
       </div>
     </div>
@@ -514,10 +523,12 @@ function MessageEditor({
 }
 
 function ThinkingDots() {
+  const l = useLabels();
   return (
     <span
       className="flex items-center gap-1 py-1"
-      aria-label="Assistant is typing"
+      role="status"
+      aria-label={l.assistantTyping}
     >
       {[0, 1, 2].map((i) => (
         <span
@@ -572,7 +583,7 @@ function MessageBody({
   );
 }
 
-function humanizeError(error?: ChatError): {
+function humanizeError(error: ChatError | undefined, l: ChatLabels): {
   title: string;
   body: string;
   Icon: LucideIcon;
@@ -580,50 +591,50 @@ function humanizeError(error?: ChatError): {
   switch (error?.code) {
     case "rate_limit":
       return {
-        title: "You've hit the rate limit",
-        body: "This model's plan is out of quota right now. Wait a moment and try again, or upgrade your plan for more usage.",
+        title: l.errorRateLimitTitle,
+        body: l.errorRateLimitBody,
         Icon: Gauge,
       };
     case "auth":
       return {
-        title: "Couldn't authenticate",
-        body: "The API key was rejected. Double-check that it's correct and has access to this model.",
+        title: l.errorAuthTitle,
+        body: l.errorAuthBody,
         Icon: KeyRound,
       };
     case "network":
       return {
-        title: "Connection problem",
-        body: "I couldn't reach the model. Check your internet connection and try again.",
+        title: l.errorNetworkTitle,
+        body: l.errorNetworkBody,
         Icon: WifiOff,
       };
     case "server":
       return {
-        title: "The model service had a problem",
-        body: "The provider returned an error. This is usually temporary — try again in a moment.",
+        title: l.errorServerTitle,
+        body: l.errorServerBody,
         Icon: ServerCrash,
       };
     case "context_overflow":
       return {
-        title: "This conversation got too long",
-        body: "It exceeded the model's context window. Start a new chat or remove some earlier messages.",
+        title: l.errorContextTitle,
+        body: l.errorContextBody,
         Icon: AlertTriangle,
       };
     case "aborted":
       return {
-        title: "Generation stopped",
-        body: "You stopped this response. Send again to retry.",
+        title: l.errorAbortedTitle,
+        body: l.errorAbortedBody,
         Icon: AlertTriangle,
       };
     case "parse":
       return {
-        title: "I couldn't read the reply",
-        body: "The model's response came back malformed. Trying again usually fixes it.",
+        title: l.errorParseTitle,
+        body: l.errorParseBody,
         Icon: AlertTriangle,
       };
     default:
       return {
-        title: "Something went wrong",
-        body: "An unexpected error stopped this response. Let's try again.",
+        title: l.errorUnknownTitle,
+        body: l.errorUnknownBody,
         Icon: AlertTriangle,
       };
   }
@@ -636,7 +647,8 @@ function ErrorCard({
   error?: ChatError;
   onRetry: () => void;
 }) {
-  const { title, body, Icon } = humanizeError(error);
+  const l = useLabels();
+  const { title, body, Icon } = humanizeError(error, l);
   const technical = error?.message?.trim();
 
   return (
@@ -657,7 +669,7 @@ function ErrorCard({
               className="h-8 gap-1.5 rounded-lg text-xs"
             >
               <RotateCcw className="size-3.5" />
-              Try again
+              {l.tryAgain}
             </Button>
             {technical && (
               <Collapsible className="min-w-0">
@@ -669,7 +681,7 @@ function ErrorCard({
                     className="h-8 gap-1 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                   >
                     <AlertTriangle className="size-3" />
-                    Technical details
+                    {l.technicalDetails}
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
@@ -719,17 +731,6 @@ function AvatarFor({ role }: { role: Role }) {
       <Wrench className="size-4" />
     </div>
   );
-}
-
-function formatTime(ts: number): string {
-  try {
-    return new Date(ts).toLocaleTimeString(undefined, {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return "";
-  }
 }
 
 function truncate(s: string, n: number): string {
