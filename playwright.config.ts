@@ -24,6 +24,8 @@ export default defineConfig({
   webServer: {
     command: "pnpm demo",
     url: "http://localhost:5173",
+    // The replies are simulated, but without a key the chat never sends the request.
+    env: { VITE_MINIMAX_API_KEY: "test" },
     reuseExistingServer: !process.env.CI,
   },
   reporter: "list",
