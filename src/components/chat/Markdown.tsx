@@ -4,8 +4,10 @@
  * tables, links, and lists.
  *
  * Pipeline: react-markdown + remark-gfm (tables/strikethrough/autolinks) +
- * rehype-raw (inline HTML) + rehype-highlight (highlight.js token classes,
- * themed in globals.css). The renderer is memoized so re-renders during
+ * rehype-raw (inline HTML) + rehype-sanitize (allowed elements/attributes) +
+ * rehype-highlight (highlight.js token classes, themed in globals.css). The
+ * order matters: sanitize must follow raw, and highlight must follow sanitize
+ * so its token classes are kept. The renderer is memoized so re-renders during
  * streaming only re-parse when the text actually changes.
  *
  * Styling: when `typeset` is set, the container gets `typeset` + the chosen
@@ -19,6 +21,7 @@ import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Button } from "../ui/button.js";
 import { cn } from "../../lib/utils.js";
@@ -132,8 +135,8 @@ export const Markdown = memo(function Markdown({
 // can branch at runtime without TypeScript narrowing the array shape.
 const rehypePlugins = (
   enableCodeHighlight
-    ? [rehypeRaw, [rehypeHighlight, { detect: true, ignoreMissing: true }]]
-    : [rehypeRaw]
+    ? [rehypeRaw, rehypeSanitize, [rehypeHighlight, { detect: true, ignoreMissing: true }]]
+    : [rehypeRaw, rehypeSanitize]
 ) as Parameters<typeof ReactMarkdown>[0]["rehypePlugins"];
   return (
     <div

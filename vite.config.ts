@@ -39,6 +39,7 @@ export default defineConfig({
         "remark-gfm",
         "rehype-highlight",
         "rehype-raw",
+        "rehype-sanitize",
         "next-mdx-remote",
         "sonner",
       ],
