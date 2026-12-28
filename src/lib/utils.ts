@@ -88,9 +88,9 @@ export function formatBytes(bytes: number, decimals = 1): string {
 /**
  * Format a unix timestamp (ms) for the chat UI.
  */
-export function formatTime(ts: number): string {
+export function formatTime(ts: number, locale?: string): string {
   try {
-    return new Date(ts).toLocaleTimeString(undefined, {
+    return new Date(ts).toLocaleTimeString(locale, {
       hour: "2-digit",
       minute: "2-digit",
     });

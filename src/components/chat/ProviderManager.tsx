@@ -24,7 +24,7 @@ import {
 } from "../ui/dialog.js";
 import { Button } from "../ui/button.js";
 import { Input, Textarea } from "../ui/input.js";
-import { Label } from "../ui/label.js";
+import { Field } from "../ui/field.js";
 import {
   Select,
   SelectContent,
@@ -41,14 +41,16 @@ import {
   resetProviders,
   saveProvider,
 } from "../../lib/providers.js";
+import { useLabels } from "../../hooks/useLabels.js";
+import type { ChatLabels } from "../../labels/en.js";
 import { cn } from "../../lib/utils.js";
 import type { ProviderKind, ProviderProfile } from "../../types/chat.js";
 
-const KINDS: { value: ProviderKind; label: string }[] = [
-  { value: "anthropic", label: "Anthropic (native)" },
-  { value: "openai", label: "OpenAI (native)" },
-  { value: "openai-compatible", label: "OpenAI-compatible" },
-  { value: "chrome-builtin", label: "Chrome on-device (Gemini Nano)" },
+const KINDS: { value: ProviderKind; label: (l: ChatLabels) => string }[] = [
+  { value: "anthropic", label: (l) => l.protocolAnthropic },
+  { value: "openai", label: (l) => l.protocolOpenai },
+  { value: "openai-compatible", label: (l) => l.protocolOpenaiCompatible },
+  { value: "chrome-builtin", label: (l) => l.protocolChrome },
 ];
 
 export interface ProviderManagerProps {
@@ -97,6 +99,7 @@ export function ProviderManager({
   onApply,
   startInCreate = false,
 }: ProviderManagerProps) {
+  const l = useLabels();
   const [providers, setProviders] = useState<ProviderProfile[]>([]);
   const [view, setView] = useState<"list" | "edit">("list");
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -133,7 +136,7 @@ export function ProviderManager({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 overflow-hidden p-0">
+      <DialogContent closeLabel={l.close} className="max-w-lg gap-0 overflow-hidden p-0">
         {view === "list" ? (
           <ListView
             providers={providers}
@@ -196,22 +199,23 @@ function ListView({
   onDelete: (id: string) => void;
   onReset: () => void;
 }) {
+  const l = useLabels();
   const active = providers.find((p) => p.id === activeProviderId);
   const others = providers.filter((p) => p.id !== active?.id);
 
   return (
     <>
       <DialogHeader className="border-b border-border/60 p-5 pb-3">
-        <DialogTitle>Providers &amp; models</DialogTitle>
+        <DialogTitle>{l.providersTitle}</DialogTitle>
         <DialogDescription className="text-xs">
-          Any OpenAI / Anthropic-compatible API. Keys stay in your browser.
+          {l.providersDescription}
         </DialogDescription>
       </DialogHeader>
 
       <div className="max-h-[58vh] overflow-y-auto p-2 scrollbar-thin">
         {active && (
           <>
-            <SectionLabel>Active</SectionLabel>
+            <SectionLabel>{l.activeProvider}</SectionLabel>
             <ProviderRow
               p={active}
               active
@@ -223,7 +227,7 @@ function ListView({
             <div className="h-2" />
           </>
         )}
-        <SectionLabel>{active ? "Available" : "Providers"}</SectionLabel>
+        <SectionLabel>{active ? l.availableProviders : l.providers}</SectionLabel>
         {others.map((p) => (
           <ProviderRow
             key={p.id}
@@ -239,11 +243,11 @@ function ListView({
       <DialogFooter className="flex-row items-center justify-between border-t border-border/60 p-4 sm:justify-between">
         <Button variant="ghost" size="sm" onClick={onReset} className="gap-1.5 text-muted-foreground">
           <RotateCcw className="size-3.5" />
-          Reset defaults
+          {l.resetDefaults}
         </Button>
         <Button onClick={onCreate} className="gap-2">
           <Plus className="size-4" />
-          New provider
+          {l.newProvider}
         </Button>
       </DialogFooter>
     </>
@@ -263,30 +267,31 @@ function EditView({
   onBack: () => void;
   onSave: () => void;
 }) {
+  const l = useLabels();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
 
   return (
     <>
       <DialogHeader className="border-b border-border/60 p-5 pb-4">
         <DialogTitle className="flex items-center gap-2">
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back to list" className="text-muted-foreground hover:text-foreground">
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onBack} aria-label={l.backToList} className="text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-4" />
           </Button>
-          {draft.id ? "Edit provider" : "New provider"}
+          {draft.id ? l.editProvider : l.newProvider}
         </DialogTitle>
       </DialogHeader>
 
       <div className="max-h-[55vh] space-y-4 overflow-y-auto p-5 scrollbar-thin">
         <div className="flex gap-3">
-          <Field label="Icon" className="w-20">
+          <Field label={l.icon} className="w-20">
             <Input value={draft.icon} onChange={(e) => set("icon", e.target.value.slice(0, 2))} className="text-center text-lg" maxLength={2} />
           </Field>
-          <Field label="Name" className="flex-1">
-            <Input value={draft.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Groq" />
+          <Field label={l.name} className="flex-1">
+            <Input value={draft.name} onChange={(e) => set("name", e.target.value)} placeholder={l.providerNamePlaceholder} />
           </Field>
         </div>
 
-        <Field label="Protocol">
+        <Field label={l.protocol}>
           <Select value={draft.kind} onValueChange={(v) => set("kind", v as ProviderKind)}>
             <SelectTrigger>
               <SelectValue />
@@ -294,7 +299,7 @@ function EditView({
             <SelectContent>
               {KINDS.map((k) => (
                 <SelectItem key={k.value} value={k.value}>
-                  {k.label}
+                  {k.label(l)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -303,22 +308,21 @@ function EditView({
 
         {draft.kind === "chrome-builtin" ? (
           <p className="rounded-lg bg-muted/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-            Runs on-device via Chrome's built-in model — no URL or key needed. Requires Chrome 138+
-            on supported hardware with the Prompt API enabled.
+            {l.chromeHint}
           </p>
         ) : (
           <>
-            <Field label="Base URL">
+            <Field label={l.baseUrl}>
               <Input value={draft.baseUrl} onChange={(e) => set("baseUrl", e.target.value)} placeholder="https://api.example.com/v1" className="font-mono text-xs" />
             </Field>
 
-            <Field label="API key" hint="stored in your browser">
+            <Field label={l.apiKey} hint={l.apiKeyHint}>
               <Input type="password" value={draft.apiKey} onChange={(e) => set("apiKey", e.target.value)} placeholder="sk-…" className="font-mono text-xs" autoComplete="off" />
             </Field>
           </>
         )}
 
-        <Field label="Models" hint="one per line · id | Label">
+        <Field label={l.models} hint={l.modelsHint}>
           <Textarea
             value={draft.models}
             onChange={(e) => set("models", e.target.value)}
@@ -330,11 +334,11 @@ function EditView({
 
       <DialogFooter className="gap-2 border-t border-border/60 p-4">
         <Button variant="ghost" onClick={onBack}>
-          Cancel
+          {l.cancel}
         </Button>
         <Button onClick={onSave} disabled={!canSave} className="gap-2">
           <Check className="size-4" />
-          Save &amp; use
+          {l.saveAndUse}
         </Button>
       </DialogFooter>
     </>
@@ -343,7 +347,7 @@ function EditView({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+    <p className="px-2 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
       {children}
     </p>
   );
@@ -368,6 +372,7 @@ function ProviderRow({
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const l = useLabels();
   return (
     <div
       className={cn(
@@ -392,49 +397,27 @@ function ProviderRow({
           <span
             className={cn(
               "size-1.5 shrink-0 rounded-full",
-              p.apiKey ? "bg-success" : "bg-muted-foreground/40",
+              p.apiKey ? "bg-[var(--chat-success)]" : "bg-muted-foreground/40",
             )}
-            title={p.apiKey ? "API key set" : "No API key"}
+            title={p.apiKey ? l.apiKeySet : l.apiKeyMissing}
           />
           <span className="truncate font-mono">{hostLabel(p.baseUrl)}</span>
-          <span className="shrink-0 text-muted-foreground/60">
-            · {p.models.length} model{p.models.length === 1 ? "" : "s"}
+          <span className="shrink-0">
+            · {l.modelCount(p.models.length)}
           </span>
         </span>
       </Button>
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prov:opacity-100">
-        <Button variant="ghost" size="icon-sm" aria-label="Duplicate" onClick={() => onDuplicate(p.id)} className="text-muted-foreground hover:text-foreground">
+      <div className="flex shrink-0 items-center gap-0.5 [@media(hover:hover)]:opacity-0 transition-opacity focus-within:opacity-100 group-hover/prov:opacity-100">
+        <Button variant="ghost" size="icon-sm" aria-label={l.duplicate} onClick={() => onDuplicate(p.id)} className="text-muted-foreground hover:text-foreground">
           <Copy className="size-3.5" />
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={() => onEdit(p)} className="text-muted-foreground hover:text-foreground">
+        <Button variant="ghost" size="icon-sm" aria-label={l.edit} onClick={() => onEdit(p)} className="text-muted-foreground hover:text-foreground">
           <Pencil className="size-3.5" />
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Delete" onClick={() => onDelete(p.id)} className="text-muted-foreground hover:text-destructive">
+        <Button variant="ghost" size="icon-sm" aria-label={l.delete} onClick={() => onDelete(p.id)} className="text-muted-foreground hover:text-destructive">
           <Trash2 className="size-3.5" />
         </Button>
       </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  className,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("space-y-1.5", className)}>
-      <Label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        {label}
-        {hint && <span className="text-muted-foreground/60">· {hint}</span>}
-      </Label>
-      {children}
     </div>
   );
 }

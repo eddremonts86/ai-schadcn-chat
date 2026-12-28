@@ -10,6 +10,7 @@ import {
   normalizePrompt,
   readSseStream,
   toChatError,
+  type PromptMessage,
 } from "./base.js";
 
 /**
@@ -39,7 +40,7 @@ export class AnthropicProvider extends BaseProviderAdapter {
       system: prompt.system,
       messages: prompt.messages
         .filter((m) => m.role !== "system")
-        .map((m) => normalizeAnthropicMessage(m as { role: "user" | "assistant" | "tool"; content: string; name?: string; toolCallId?: string }, cfg)),
+        .reduce(appendAnthropicMessage, []),
       stream: true,
       ...(cfg.temperature !== undefined ? { temperature: cfg.temperature } : {}),
       ...(cfg.topP !== undefined ? { top_p: cfg.topP } : {}),
@@ -72,7 +73,6 @@ export class AnthropicProvider extends BaseProviderAdapter {
   ): AsyncGenerator<ChatResponseChunk, void> {
     let currentToolId: string | null = null;
     let currentToolName: string | null = null;
-    let currentToolInput = "";
 
     for await (const event of readSseStream(body, signal)) {
       if (!event || event === "[DONE]") continue;
@@ -94,7 +94,6 @@ export class AnthropicProvider extends BaseProviderAdapter {
           if (block?.type === "tool_use") {
             currentToolId = block.id ?? "";
             currentToolName = block.name ?? "";
-            currentToolInput = "";
             yield {
               toolCall: { id: block.id ?? "", name: block.name ?? "", arguments: "" },
             };
@@ -106,13 +105,12 @@ export class AnthropicProvider extends BaseProviderAdapter {
           if (delta?.type === "text_delta" && delta.text) {
             yield { delta: delta.text };
           } else if (delta?.type === "input_json_delta" && delta.partial_json) {
-            currentToolInput += delta.partial_json;
             if (currentToolId && currentToolName) {
               yield {
                 toolCall: {
                   id: currentToolId,
                   name: currentToolName,
-                  arguments: currentToolInput,
+                  arguments: delta.partial_json,
                 },
               };
             }
@@ -126,7 +124,6 @@ export class AnthropicProvider extends BaseProviderAdapter {
           if (currentToolId) {
             currentToolId = null;
             currentToolName = null;
-            currentToolInput = "";
           }
           break;
         }
@@ -215,24 +212,52 @@ interface AnthropicEvent {
   error?: { message?: string };
 }
 
-function normalizeAnthropicMessage(
-  m: { role: "user" | "assistant" | "tool"; content: string; name?: string },
-  cfg: ChatConfig,
-) {
-  // For now we serialize user messages with attachments as Anthropic content blocks.
-  // The attachment parsing is left to the higher-level helper in lib/attachments.ts.
-  // If the content is plain string, send as string. Else, send as block array.
-  const blocks = parseUserBlocks(m.content, cfg);
-  if (blocks) {
-    return { role: m.role, content: blocks };
-  }
-  return { role: m.role, content: m.content };
+interface AnthropicMessage {
+  role: "user" | "assistant";
+  content: string | unknown[];
 }
 
-function parseUserBlocks(
-  content: string,
-  _cfg: ChatConfig,
-): unknown[] | null {
+function appendAnthropicMessage(
+  out: AnthropicMessage[],
+  m: PromptMessage,
+): AnthropicMessage[] {
+  if (m.role === "tool") {
+    const result = {
+      type: "tool_result",
+      tool_use_id: m.toolCallId,
+      content: m.content,
+    };
+    // All the results of a turn belong in one user message.
+    const last = out.at(-1);
+    if (last?.role === "user" && Array.isArray(last.content) && isToolResult(last.content[0])) {
+      last.content.push(result);
+    } else {
+      out.push({ role: "user", content: [result] });
+    }
+    return out;
+  }
+  const role = m.role === "assistant" ? "assistant" : "user";
+  if (m.toolCalls?.length) {
+    const calls = m.toolCalls.map((tc) => ({
+      type: "tool_use",
+      id: tc.id,
+      name: tc.name,
+      input: tc.arguments,
+    }));
+    const text = m.content ? [{ type: "text", text: m.content }] : [];
+    out.push({ role, content: [...text, ...calls] });
+    return out;
+  }
+  // Attachments travel as a JSON marker; see lib/attachments.ts.
+  out.push({ role, content: parseUserBlocks(m.content) ?? m.content });
+  return out;
+}
+
+function isToolResult(block: unknown): boolean {
+  return (block as { type?: string } | undefined)?.type === "tool_result";
+}
+
+function parseUserBlocks(content: string): unknown[] | null {
   // We use a JSON-encoded marker to ship structured user content
   // ({"__type":"ai-chat-blocks","blocks":[…]}). When we see the marker
   // we expand it into the provider-native block format. Plain strings

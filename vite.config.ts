@@ -19,9 +19,10 @@ export default defineConfig({
         lib: resolve(import.meta.dirname, "src/lib/index.ts"),
         types: resolve(import.meta.dirname, "src/types/index.ts"),
       },
-      formats: ["es", "cjs"],
-      fileName: (format, entryName) =>
-        format === "es" ? `${entryName}.js` : `${entryName}.cjs`,
+      // tsc emits the ES modules, one file per source file, so bundlers can
+      // drop what an app does not use. Vite only adds the CommonJS build.
+      formats: ["cjs"],
+      fileName: (_format, entryName) => `${entryName}.cjs`,
     },
     rollupOptions: {
       external: [
@@ -29,25 +30,18 @@ export default defineConfig({
         "react-dom",
         "react/jsx-runtime",
         /^@radix-ui\//,
-        /^@tanstack\//,
         "lucide-react",
         "class-variance-authority",
         "clsx",
         "tailwind-merge",
-        "tailwindcss-animate",
         "react-markdown",
         "remark-gfm",
-        "rehype-highlight",
+        /^@tanstack\/highlight\//,
         "rehype-raw",
-        "next-mdx-remote",
-        "sonner",
+        "rehype-sanitize",
       ],
       output: {
-        globals: {
-          react: "React",
-          "react-dom": "ReactDOM",
-          "react/jsx-runtime": "jsxRuntime",
-        },
+        exports: "named",
         assetFileNames: (assetInfo) => {
           // Vite 5 called the bundled stylesheet style.css; Vite 8 names it
           // after the package. cssCodeSplit is false, so there is exactly one
@@ -59,7 +53,6 @@ export default defineConfig({
         },
       },
     },
-    sourcemap: true,
     target: "es2022",
     cssCodeSplit: false,
   },

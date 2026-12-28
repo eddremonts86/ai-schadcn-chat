@@ -1,19 +1,50 @@
-import { test, expect } from '@playwright/test';
+import { createRequire } from "node:module";
+import { expect, test, type Page } from "@playwright/test";
 
-test('demo loads and the user message renders optimistically', async ({ page }) => {
-  let serverUp = true;
-  try { const r = await fetch('http://localhost:5173/'); if (!r.ok) serverUp = false; }
-  catch { serverUp = false; }
-  test.skip(!serverUp, 'dev server not running on :5173');
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
-  await page.goto('http://localhost:5173/');
-  await page.waitForSelector('textarea', { timeout: 10_000 });
-  const probe = 'Say the word PONG and nothing else';
-  await page.fill('textarea', probe);
-  await page.keyboard.press('Enter');
-  // The optimistic user message MUST appear within 2s regardless of API
-  // outcome — we assert on the message text (every Message renders its
-  // content into the DOM as soon as the optimistic push lands).
-  await expect(page.getByText(probe).first()).toBeVisible({ timeout: 2_000 });
-  await page.screenshot({ path: '/tmp/ai-schadcn-chat-e2e.png', fullPage: true });
-});
+/** WCAG A and AA problems inside `selector`, one line each. */
+async function problems(page: Page, selector: string) {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async (scope) => {
+    const { axe } = window as unknown as { axe: typeof import("axe-core") };
+    const { violations } = await axe.run(scope, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] });
+    return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 120)} ${n.any[0]?.message ?? ""}`));
+  }, selector);
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`sends a message, shows the reply and is accessible (${colorScheme})`, async ({ page }) => {
+    // Animations end at once, so contrast is not measured halfway through a fade.
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const reply = "Use `map`, see [the docs](https://example.com):\n\n```ts\nconst a = 1; // one\n```";
+    await page.route("**/chat/completions", (route) =>
+      route.fulfill({
+        contentType: "text/event-stream",
+        body: `data: ${JSON.stringify({ choices: [{ delta: { content: reply }, finish_reason: "stop" }] })}\n\n`,
+      }),
+    );
+    await page.goto("/");
+    // axe skips contrast over an image, and the demo paints a soft gradient behind the panel.
+    // Without transitions, the message actions are measured at their final opacity.
+    await page.addStyleTag({
+      content: ".app-mesh { background-image: none !important } * { transition: none !important }",
+    });
+    const panel = page.locator("[data-chat-panel]").first();
+    await panel.scrollIntoViewIfNeeded();
+    expect(await problems(page, "[data-chat-panel]")).toEqual([]);
+
+    await panel.getByRole("textbox").fill("How do I change a list?");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel.getByText("How do I change a list?")).toBeVisible();
+    await expect(panel.locator("pre")).toContainText("const a = 1;");
+    await panel.locator("pre").hover();
+    expect(await problems(page, "[data-chat-panel]")).toEqual([]);
+
+    await panel.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: /Manage agents/ }).click();
+    await page.getByRole("button", { name: "New agent" }).click();
+    await expect(page.getByLabel("System prompt")).toBeVisible();
+    expect(await problems(page, "[role=dialog]")).toEqual([]);
+  });
+}

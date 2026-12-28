@@ -236,7 +236,7 @@
   height: 8px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--muted-foreground) / 0.35);
+  background-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
   border-radius: 8px;
 }
 .scrollbar-thin::-webkit-scrollbar-track {

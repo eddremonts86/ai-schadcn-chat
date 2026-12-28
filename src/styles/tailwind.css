@@ -1,0 +1,4 @@
+/* One import for Tailwind 4 apps: the chat's styles, plus the classes its
+   components use, which Tailwind does not look for inside node_modules. */
+@import "./styles.css";
+@source "./components";

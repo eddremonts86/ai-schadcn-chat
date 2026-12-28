@@ -14,8 +14,7 @@
 @layer base {
   /*
    * Palette — OKLCH "violet/indigo, vibrant with depth".
-   * Each var holds a bare `L C H` triple so Tailwind can compose alpha via
-   * `oklch(var(--token) / <alpha-value>)`. Hue 285 (indigo-violet) carries
+   * Complete colours, as shadcn/ui writes them and the package expects. Hue 285 (indigo-violet) carries
    * the whole identity; neutrals are tinted toward it instead of pure gray.
    */
   :root {
@@ -30,85 +29,85 @@
     --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
 
     /* Warm editorial: paper + ink neutrals (hue ~78), one terracotta accent. */
-    --background: 0.985 0.006 78;
-    --foreground: 0.24 0.014 62;
+    --background: oklch(0.985 0.006 78);
+    --foreground: oklch(0.24 0.014 62);
 
-    --card: 0.998 0.004 80;
-    --card-foreground: 0.24 0.014 62;
+    --card: oklch(0.998 0.004 80);
+    --card-foreground: oklch(0.24 0.014 62);
 
-    --popover: 0.998 0.004 80;
-    --popover-foreground: 0.24 0.014 62;
+    --popover: oklch(0.998 0.004 80);
+    --popover-foreground: oklch(0.24 0.014 62);
 
-    --primary: 0.565 0.15 45;
-    --primary-foreground: 0.99 0.012 80;
+    --primary: oklch(0.565 0.15 45);
+    --primary-foreground: oklch(0.99 0.012 80);
 
-    --secondary: 0.955 0.009 78;
-    --secondary-foreground: 0.32 0.014 62;
+    --secondary: oklch(0.955 0.009 78);
+    --secondary-foreground: oklch(0.32 0.014 62);
 
-    --muted: 0.955 0.007 78;
-    --muted-foreground: 0.505 0.016 62;
+    --muted: oklch(0.955 0.007 78);
+    --muted-foreground: oklch(0.505 0.016 62);
 
-    --accent: 0.945 0.022 60;
-    --accent-foreground: 0.32 0.02 55;
+    --accent: oklch(0.945 0.022 60);
+    --accent-foreground: oklch(0.32 0.02 55);
 
-    --destructive: 0.585 0.20 27;
-    --destructive-foreground: 0.99 0.01 27;
+    --destructive: oklch(0.585 0.20 27);
+    --destructive-foreground: oklch(0.99 0.01 27);
 
-    --success: 0.58 0.11 150;
+    --success: oklch(0.48 0.11 150);
 
-    --border: 0.90 0.009 78;
-    --input: 0.90 0.009 78;
-    --ring: 0.565 0.15 45;
+    --border: oklch(0.90 0.009 78);
+    --input: oklch(0.90 0.009 78);
+    --ring: oklch(0.565 0.15 45);
 
     --radius: 0.75rem;
 
     /* Accent ramp used by gradients / glows — same warm family, no magenta. */
-    --primary-2: 0.55 0.155 32; /* deeper clay partner for gradients */
-    --glow: 0.60 0.14 45;
+    --primary-2: oklch(0.55 0.155 32); /* deeper clay partner for gradients */
+    --glow: oklch(0.60 0.14 45);
 
     /* Chat-specific tokens. */
-    --chat-user: 0.565 0.15 45;
-    --chat-assistant: 0.998 0.004 80;
-    --chat-system: 0.72 0.13 70;
+    --chat-user: oklch(0.565 0.15 45);
+    --chat-assistant: oklch(0.998 0.004 80);
+    --chat-system: oklch(0.72 0.13 70);
   }
 
   .dark {
-    --background: 0.205 0.008 65;
-    --foreground: 0.95 0.006 80;
+    --background: oklch(0.205 0.008 65);
+    --foreground: oklch(0.95 0.006 80);
 
-    --card: 0.245 0.01 65;
-    --card-foreground: 0.95 0.006 80;
+    --card: oklch(0.245 0.01 65);
+    --card-foreground: oklch(0.95 0.006 80);
 
-    --popover: 0.245 0.012 65;
-    --popover-foreground: 0.95 0.006 80;
+    --popover: oklch(0.245 0.012 65);
+    --popover-foreground: oklch(0.95 0.006 80);
 
-    --primary: 0.66 0.145 48;
-    --primary-foreground: 0.20 0.02 60;
+    --primary: oklch(0.66 0.145 48);
+    --primary-foreground: oklch(0.20 0.02 60);
 
-    --secondary: 0.29 0.012 65;
-    --secondary-foreground: 0.95 0.006 80;
+    --secondary: oklch(0.29 0.012 65);
+    --secondary-foreground: oklch(0.95 0.006 80);
 
-    --muted: 0.28 0.011 65;
-    --muted-foreground: 0.72 0.014 78;
+    --muted: oklch(0.28 0.011 65);
+    --muted-foreground: oklch(0.72 0.014 78);
 
-    --accent: 0.33 0.025 55;
-    --accent-foreground: 0.96 0.01 60;
+    --accent: oklch(0.33 0.025 55);
+    --accent-foreground: oklch(0.96 0.01 60);
 
-    --destructive: 0.64 0.19 27;
-    --destructive-foreground: 0.98 0.01 27;
+    --destructive: oklch(0.64 0.19 27);
+    --destructive-foreground: oklch(0.98 0.01 27);
 
-    --success: 0.68 0.13 150;
+    --success: oklch(0.68 0.13 150);
 
-    --border: 0.32 0.012 65;
-    --input: 0.32 0.012 65;
-    --ring: 0.66 0.145 48;
+    --border: oklch(0.32 0.012 65);
+    --input: oklch(0.32 0.012 65);
+    --ring: oklch(0.66 0.145 48);
 
-    --primary-2: 0.60 0.15 32;
-    --glow: 0.64 0.15 45;
+    --primary-2: oklch(0.60 0.15 32);
+    --glow: oklch(0.64 0.15 45);
 
-    --chat-user: 0.66 0.145 48;
-    --chat-assistant: 0.245 0.01 65;
-    --chat-system: 0.76 0.13 70;
+    --chat-user: oklch(0.66 0.145 48);
+    --chat-assistant: oklch(0.245 0.01 65);
+    --chat-system: oklch(0.76 0.13 70);
   }
 }
 
@@ -143,22 +142,22 @@
  * ------------------------------------------------------------------------- */
 @layer utilities {
   .app-mesh {
-    background-color: oklch(var(--background));
+    background-color: var(--background);
     background-image:
       var(--grain),
       radial-gradient(
         ellipse 75% 55% at 10% -10%,
-        oklch(var(--primary) / 0.07),
+        color-mix(in oklab, var(--primary) 7%, transparent),
         transparent 60%
       ),
       radial-gradient(
         ellipse 55% 50% at 108% 6%,
-        oklch(var(--primary-2) / 0.06),
+        color-mix(in oklab, var(--primary-2) 6%, transparent),
         transparent 55%
       ),
       radial-gradient(
         ellipse 60% 45% at 50% 118%,
-        oklch(var(--primary) / 0.045),
+        color-mix(in oklab, var(--primary) 4.5%, transparent),
         transparent 62%
       );
     background-attachment: fixed, fixed, fixed, fixed;
@@ -168,200 +167,31 @@
       var(--grain),
       radial-gradient(
         ellipse 70% 55% at 12% -8%,
-        oklch(var(--primary) / 0.16),
+        color-mix(in oklab, var(--primary) 16%, transparent),
         transparent 60%
       ),
       radial-gradient(
         ellipse 55% 50% at 105% 8%,
-        oklch(var(--primary-2) / 0.12),
+        color-mix(in oklab, var(--primary-2) 12%, transparent),
         transparent 55%
       ),
       radial-gradient(
         ellipse 60% 45% at 50% 115%,
-        oklch(var(--primary) / 0.09),
+        color-mix(in oklab, var(--primary) 9%, transparent),
         transparent 60%
       );
-  }
-
-  /* Elevated content surface — border + layered, hue-tinted shadow. */
-  .surface-elevated {
-    background-color: oklch(var(--card));
-    border: 1px solid oklch(var(--border) / 0.7);
-    box-shadow:
-      0 1px 2px oklch(var(--foreground) / 0.04),
-      0 12px 32px -12px oklch(var(--primary) / 0.18);
-  }
-  .dark .surface-elevated {
-    border-color: oklch(1 0 0 / 0.08);
-    box-shadow:
-      0 1px 2px oklch(0 0 0 / 0.4),
-      0 16px 40px -16px oklch(var(--primary) / 0.3);
-  }
-
-  /* Brand-tinted sibling of surface-elevated — used for the user's own
-   * messages so they harmonize with the assistant card instead of shouting. */
-  .surface-tinted {
-    background-color: oklch(var(--primary) / 0.1);
-    border: 1px solid oklch(var(--primary) / 0.22);
-    box-shadow:
-      0 1px 2px oklch(var(--foreground) / 0.04),
-      0 12px 32px -14px oklch(var(--primary) / 0.2);
-  }
-  .dark .surface-tinted {
-    background-color: oklch(var(--primary) / 0.18);
-    border-color: oklch(var(--primary) / 0.3);
-    box-shadow:
-      0 1px 2px oklch(0 0 0 / 0.4),
-      0 16px 40px -18px oklch(var(--primary) / 0.35);
   }
 
   /* A single organic accent shape peeking behind the floating code preview —
    * the "prop" a product photo would sit on, without faking real UI. */
   .blob-accent {
-    background: oklch(var(--primary) / 0.16);
+    background: color-mix(in oklab, var(--primary) 16%, transparent);
     border-radius: 42% 58% 65% 35% / 45% 40% 60% 55%;
     filter: blur(2px);
   }
   .dark .blob-accent {
-    background: oklch(var(--primary) / 0.26);
+    background: color-mix(in oklab, var(--primary) 26%, transparent);
   }
-
-  /* The brand gradient — used on the user bubble + primary action. */
-  .grad-primary {
-    background-image: linear-gradient(
-      135deg,
-      oklch(var(--primary)),
-      oklch(var(--primary-2))
-    );
-  }
-
-  /* Glow halo for the primary action / live states. */
-  .glow-primary {
-    box-shadow:
-      0 6px 18px -8px oklch(var(--glow) / 0.35),
-      0 2px 6px -3px oklch(var(--glow) / 0.28);
-  }
-  .glow-primary-strong {
-    box-shadow:
-      0 0 0 1px oklch(var(--primary) / 0.28),
-      0 10px 30px -8px oklch(var(--glow) / 0.45);
-  }
-
-  /* Animated conic ring used around the assistant avatar while streaming. */
-  .ring-conic {
-    background: conic-gradient(
-      from var(--ring-angle, 0deg),
-      oklch(var(--primary)),
-      oklch(var(--primary-2)),
-      oklch(var(--primary))
-    );
-    animation: ring-spin 2.4s linear infinite;
-  }
-
-  /* Message entrance. */
-  .animate-message-in {
-    animation: message-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-}
-
-@property --ring-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes ring-spin {
-  to {
-    --ring-angle: 360deg;
-  }
-}
-
-@keyframes message-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes typing-bounce {
-  0%,
-  80%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.4;
-  }
-  40% {
-    transform: translateY(-4px);
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-message-in,
-  .ring-conic {
-    animation: none;
-  }
-}
-
-/* ---------------------------------------------------------------------------
- * highlight.js token theme — tuned for the dark code surface used by the
- * Markdown code block (always dark, violet-leaning accents). Compact subset
- * of the common token classes rehype-highlight emits.
- * ------------------------------------------------------------------------- */
-.hljs {
-  color: oklch(0.92 0.01 285);
-  background: transparent;
-}
-.hljs-comment,
-.hljs-quote {
-  color: oklch(0.6 0.02 285);
-  font-style: italic;
-}
-.hljs-keyword,
-.hljs-selector-tag,
-.hljs-literal,
-.hljs-type,
-.hljs-name {
-  color: oklch(0.78 0.16 320);
-}
-.hljs-string,
-.hljs-meta-string,
-.hljs-regexp,
-.hljs-addition {
-  color: oklch(0.82 0.15 150);
-}
-.hljs-number,
-.hljs-symbol,
-.hljs-bullet,
-.hljs-attr,
-.hljs-template-variable,
-.hljs-variable {
-  color: oklch(0.84 0.13 70);
-}
-.hljs-title,
-.hljs-section,
-.hljs-function .hljs-title,
-.hljs-built_in {
-  color: oklch(0.82 0.15 250);
-}
-.hljs-attribute,
-.hljs-tag,
-.hljs-selector-id,
-.hljs-selector-class {
-  color: oklch(0.8 0.16 20);
-}
-.hljs-emphasis {
-  font-style: italic;
-}
-.hljs-strong {
-  font-weight: 700;
-}
-.hljs-deletion {
-  color: oklch(0.72 0.18 25);
 }
 
 /* ---------------------------------------------------------------------------
@@ -797,73 +627,8 @@
  * to its built-in `ai-prose` look.
  * ------------------------------------------------------------------------- */
 
-/* ---------------------------------------------------------------------------
- * Chat config-driven surface styling.
- *
- * The ChatPanel subcomponent (`ChatSurface`) reads the live `config.ui`
- * and sets three data attributes + two CSS variables on its root div:
- *
- *   data-density="comfortable|compact|spacious"
- *   data-theme="light|dark|system"
- *   --chat-accent: <hsl/hex color>   (optional)
- *   --chat-font-family: <stack>      (optional)
- *
- * The rules below consume those knobs and translate them into concrete
- * spacing, palette, and typography overrides. They are scoped tightly so
- * consumers outside the chat surface are not affected.
- * ------------------------------------------------------------------------- */
-
 /* Smooth anchor scrolling on the whole page so the nav links (#docs,
    #live-demo, #config) glide instead of jumping. */
 html {
   scroll-behavior: smooth;
-}
-
-/* Density — controls the padding and gap scale inside the chat surface. */
-.surface-elevated[data-density="compact"] {
-  --chat-gap: 0.25rem;
-  --chat-pad: 0.5rem;
-}
-.surface-elevated[data-density="comfortable"] {
-  --chat-gap: 0.5rem;
-  --chat-pad: 0.75rem;
-}
-.surface-elevated[data-density="spacious"] {
-  --chat-gap: 0.875rem;
-  --chat-pad: 1.125rem;
-}
-
-/* When the consumer sets --chat-accent, expose it under a stable name
-   so any element inside the chat can read it as var(--accent). We don't
-   override the page-wide --accent so the rest of the page is untouched. */
-.surface-elevated {
-  --chat-resolved-accent: var(--chat-accent, var(--accent));
-}
-
-/* When the consumer sets --chat-font-family, let the chat text adopt
-   that stack while keeping monospace code blocks intact. */
-.surface-elevated[style*="--chat-font-family"] {
-  font-family: var(--chat-font-family);
-}
-.surface-elevated[style*="--chat-font-family"] code,
-.surface-elevated[style*="--chat-font-family"] pre,
-.surface-elevated[style*="--chat-font-family"] kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
-}
-
-/* Theme overrides. Only kick in when the consumer has explicitly picked
-   light or dark; "system" follows the OS via prefers-color-scheme and
-   inherits the rest of the app's tokens. */
-.surface-elevated[data-theme="light"] {
-  color-scheme: light;
-}
-.surface-elevated[data-theme="dark"] {
-  color-scheme: dark;
-  background-color: oklch(0.18 0.02 285);
-  color: oklch(0.95 0 0);
-  border-color: oklch(0.3 0.02 285);
-}
-.surface-elevated[data-theme="dark"] .text-muted-foreground {
-  color: oklch(0.7 0 0);
 }

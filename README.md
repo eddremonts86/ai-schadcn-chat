@@ -4,7 +4,8 @@
 
 [![npm version](https://img.shields.io/npm/v/@edd_remonts/ai-schadcn-chat.svg)](https://www.npmjs.com/package/@edd_remonts/ai-schadcn-chat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue.svg)](https://www.typescriptlang.org/)
+
+[Changelog](./CHANGELOG.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
 
 ## Demo
 
@@ -17,11 +18,7 @@ pnpm exec vite --config demo/vite.config.ts build
 # static output → demo/dist/
 ```
 
-The published `dist/` and `demo/dist/` are independent artifacts — the
-package and the demo do not need each other at install time. The demo
-imports `@edd_remonts/ai-schadcn-chat` from npm (see `demo/package.json`) so the
-deployed demo bundle does not require the package source on the
-server.
+The demo builds from the source in `src/`, so it always shows the code of the checkout.
 
 ## Deployment
 
@@ -44,7 +41,7 @@ The demo ships as a static SPA. Two paths to get it to a host:
 - **Built on shadcn/ui + Radix** — looks and feels like the rest of the shadcn ecosystem. Tailwind theming carries over.
 - **Tools / function calling** — register named tools with JSON-Schema parameters and async handlers; the engine dispatches calls and feeds results back to the model.
 - **Streaming, persistence, retries** — incremental SSE streaming, automatic retry with exponential back-off for 429/5xx, opt-in `localStorage` persistence keyed by `persistKey`.
-- **Markdown / MDX / code highlighting** — GFM tables, raw HTML, syntax-highlighted code with one-click copy and collapse, all rendered through `react-markdown` + `remark-gfm` + `rehype-highlight` + `rehype-raw`.
+- **Markdown and code highlighting** — GFM tables, formatting HTML, syntax-highlighted code with one-click copy, all rendered through `react-markdown` + `remark-gfm` + `@tanstack/highlight` + `rehype-raw` + `rehype-sanitize`. HTML in replies is limited to the `rehype-sanitize` default schema.
 
 ## Install
 
@@ -61,10 +58,17 @@ pnpm add react react-dom
 
 ## Quick start
 
+The chat uses your app's Tailwind and [shadcn/ui theme](https://ui.shadcn.com/docs/theming). With Tailwind 4, add one line to your main CSS file, after Tailwind:
+
+```css
+@import "tailwindcss";
+@import "@edd_remonts/ai-schadcn-chat/tailwind.css";
+```
+
+It brings the chat's own styles and tells Tailwind to generate the classes the chat uses, which it does not look for inside `node_modules`. For Tailwind 3, see [Theming](#theming).
+
 ```tsx
 import { ChatPanel, defaultConfig } from "@edd_remonts/ai-schadcn-chat";
-// Import the bundled stylesheet once in your app root.
-import "@edd_remonts/ai-schadcn-chat/styles.css";
 
 export function App() {
   // defaultConfig() reads VITE_MINIMAX_API_KEY (or MINIMAX_API_KEY) from
@@ -95,6 +99,8 @@ VITE_MINIMAX_API_KEY=sk-…
 VITE_MINIMAX_BASE_URL=https://api.MiniMax.chat/v1
 VITE_MINIMAX_MODEL=MiniMax-M2
 ```
+
+> **Keys in the browser.** A `VITE_` variable ends up in the JavaScript that every visitor downloads. Use one for local work only. In a public app, point `baseUrl` to a route of your own server that adds the key.
 
 In Next.js / non-Vite environments, drop the `VITE_` prefix (or expose them through your bundler of choice). The engine checks `process.env` first, then `import.meta.env`, so both runtimes work.
 
@@ -178,6 +184,8 @@ Every key is optional; sensible defaults ship.
 | `title`                      | `string`                              | `"Chat"`             |
 | `subtitle`                   | `string`                              | —                    |
 | `placeholder`                | `string`                              | `"Ask anything…"`    |
+| `labels`                     | `Partial<ChatLabels>`                 | English              |
+| `locale`                     | `string` (BCP 47 tag)                 | browser              |
 | `emptyState`                 | `ReactNode`                           | —                    |
 | `showModelSelector`          | `boolean`                             | `true`               |
 | `showDocumentPicker`         | `boolean`                             | `true`               |
@@ -187,16 +195,18 @@ Every key is optional; sensible defaults ship.
 | `enableFileUpload`           | `boolean`                             | `true`               |
 | `enableVoiceInput`           | `boolean`                             | `false`              |
 | `enableMarkdown`             | `boolean`                             | `true`               |
-| `enableMdx`                  | `boolean`                             | `true`               |
+| `enableRemoteImages`         | `boolean`                             | `true`               |
+| `markdownComponents`         | `Components` from `react-markdown`    | —                    |
 | `enableCodeHighlight`        | `boolean`                             | `true`               |
 | `enableCopyButtons`          | `boolean`                             | `true`               |
 | `enableMessageActions`       | `boolean`                             | `true`               |
 | `enableConversationHistory`  | `boolean`                             | `true`               |
 | `enableRegenerate`           | `boolean`                             | `true`               |
-| `enableEdit`                 | `boolean`                             | `true`               |
+| `enableEditAndResend`        | `boolean`                             | `true`               |
 | `maxFileSizeMb`              | `number`                              | `10`                 |
 | `acceptedFileTypes`          | `string[]`                            | images + pdf + text  |
 | `theme`                      | `"light" \| "dark" \| "system"`       | `"system"`           |
+| `showThemeToggle`            | `boolean`                             | `true` with `"system"` |
 | `accentColor`                | `string` (CSS color)                  | —                    |
 | `fontFamily`                 | `string` (CSS font-family)            | —                    |
 | `density`                    | `"compact" \| "comfortable" \| "spacious"` | `"comfortable"` |
@@ -204,9 +214,75 @@ Every key is optional; sensible defaults ship.
 | `height` / `width`           | `number \| string`                    | —                    |
 | `position`                   | `"bottom-right"` \| `"bottom-left"` \| `"top-right"` \| `"top-left"` | `"bottom-right"` |
 | `className`                  | `string`                              | —                    |
-| `renderMessage`              | `(msg: ChatMessage) => ReactNode`     | —                    |
+| `renderMessage`              | `(msg, defaultRender) => ReactNode`   | —                    |
 | `renderHeader`               | `() => ReactNode`                     | —                    |
 | `renderFooter`               | `() => ReactNode`                     | —                    |
+
+`layout`, `position`, `className`, `renderHeader` and `renderFooter` are also `ChatPanel` props. The prop wins when both are set.
+
+## Theming
+
+The chat has no palette of its own. It reads your shadcn/ui variables (`--background`, `--card`, `--primary`, `--muted-foreground`, `--border`, …), so it follows your theme and your `.dark` class. The variables must hold complete colors, as shadcn/ui writes them for Tailwind 4:
+
+```css
+:root {
+  --primary: oklch(0.52 0.2 35); /* not "0.52 0.2 35" */
+}
+```
+
+For one panel, use the options of `config.ui`:
+
+- `accentColor` replaces `--primary` inside the panel and picks black or white text for it.
+- `density` sets the space between messages and inside the bubbles.
+- `fontFamily` applies to everything except code.
+- `theme` is `"system"` by default: the panel follows the page. `"dark"` puts the `dark` class on the panel, so it uses your dark variables on a light page. `"light"` does the same with `light`, which needs variables under `.light` in your CSS. Menus and dialogs open outside the panel and keep the theme of the page.
+- `showThemeToggle: false` hides the light/dark switch of the header. The switch changes the `dark` class of the whole page, so hide it if your app has its own.
+
+These variables are optional. Set them in your CSS to change the rest:
+
+| Variable | Used for |
+| --- | --- |
+| `--chat-code-bg`, `--chat-code-fg` | Code blocks |
+| `--chat-success`, `--chat-warning` | Status dots and labels |
+| `--primary-2` | Second color of the gradient |
+
+Code colors use the `hljs-*` class names, so any highlight.js theme replaces the default one.
+
+**Tailwind 3:** import `@edd_remonts/ai-schadcn-chat/styles.css` instead, add `./node_modules/@edd_remonts/ai-schadcn-chat/dist/**/*.js` to `content`, and define the colors from complete variables, for example `primary: "color-mix(in oklab, var(--primary) calc(<alpha-value> * 100%), transparent)"`.
+
+## Accessibility
+
+- A reply is announced to screen readers once, when it is complete, and not token by token.
+- Every control has a name in the language of the chat and every form field has its label.
+- Message actions appear on hover or keyboard focus, and are always visible on touch screens.
+- Animations stop when the system asks for reduced motion.
+
+Text contrast depends on your variables. The chat uses `--muted-foreground` without lowering its opacity, so it passes when that color passes on your background.
+
+## Languages
+
+Every fixed text in the UI comes from `ui.labels`. English is the default, and Spanish and Danish ship with the package:
+
+```tsx
+import { ChatPanel, labelsDa, labelsEs } from "@edd_remonts/ai-schadcn-chat";
+
+const languages = {
+  en: { locale: "en" },
+  es: { locale: "es", labels: labelsEs },
+  da: { locale: "da", labels: labelsDa },
+};
+
+<ChatPanel config={{ ...config, ui: { ...config.ui, ...languages[language] } }} />;
+```
+
+Changing the language updates the open chat; messages, the selected model and the text being typed stay as they are.
+
+- `labels` is partial: pass only the texts you want to change, and the rest stay in English. To adjust a translation, spread it: `{ ...labelsEs, newChat: "Nueva consulta" }`.
+- Define the object outside the component (or in a `useMemo`) so it keeps its identity between renders.
+- Texts with data are functions, for example `tokens: (count) => string`. `ChatLabels` lists them all, so a full translation is checked by TypeScript.
+- `locale` formats dates and numbers and sets the dictation language. `labels` does not set it.
+- `ui.title`, `ui.placeholder`, `ui.greeting` and `ui.suggestions` still win over the matching label.
+- `useLabels()` returns the active texts for your own components inside `<ChatProvider>`.
 
 ## Tools / function calling
 
@@ -253,67 +329,72 @@ const config = defaultConfig({
 />
 ```
 
-For a fully bespoke message renderer, use `renderMessage` (per `UiConfig`):
+To change how messages look, use `renderMessage`. The second argument returns the default render, so you can wrap it or replace only some messages:
 
 ```tsx
-<ChatPanel
-  config={{
-    ...config,
-    ui: {
-      renderMessage: (msg) => (
-        msg.role === "assistant"
-          ? <MyCustomBubble content={msg.content} />
-          : <UserBubble content={msg.content} />
-      ),
-    },
-  }}
-/>
+// Outside the component, so it keeps its identity between renders.
+const renderMessage = (msg, defaultRender) =>
+  msg.role === "assistant" ? <MyCustomBubble content={msg.content} /> : defaultRender();
+
+<ChatPanel config={{ ...config, ui: { ...config.ui, renderMessage } }} />;
 ```
 
 To compose your own layout without `ChatPanel`:
 
 ```tsx
-import { ChatProvider, ChatHeader, MessageList, ChatComposer, useChat } from "@edd_remonts/ai-schadcn-chat";
+import { ChatProvider, ChatComposer, MessageList, TooltipProvider } from "@edd_remonts/ai-schadcn-chat";
 
 <ChatProvider config={config}>
-  <MyCustomHeader />
-  <MessageList />
-  <ChatComposer renderSendButton={MySendButton} />
+  <TooltipProvider>
+    <div className="flex h-full flex-col">
+      <MyCustomHeader />
+      <MessageList />
+      <ChatComposer renderSendButton={MySendButton} />
+    </div>
+  </TooltipProvider>
 </ChatProvider>
 ```
 
-## Custom markdown / MDX components
+## Custom Markdown components
 
-The underlying `<Markdown />` component accepts a `components` prop that maps to `react-markdown`'s `Components` type (so you can override `a`, `pre`, `code`, `h1`, …). It is **not yet exposed through `ChatPanel`'s public surface** — today you can either:
+`ui.markdownComponents` replaces the component of any Markdown element. It takes `react-markdown`'s `Components` type and keeps the defaults for the rest:
 
-1. Subclass `<ChatPanel />` by composing your own `<MessageList />` and rendering `<Markdown components={…} />` manually.
-2. Open an issue / PR and we'll lift it into `UiConfig.renderMessage`'s signature as a first-class prop.
+```tsx
+const markdownComponents = {
+  a: ({ href, children }) => <MyLink to={href}>{children}</MyLink>,
+};
 
-This is on the roadmap for the next minor release.
+<ChatPanel config={{ ...config, ui: { ...config.ui, markdownComponents } }} />;
+```
+
+The standalone `<Markdown />` component takes the same object as `components`.
+
+### Images in replies
+
+A reply can link to an image on any site, and by default the browser loads it, which tells that site that the reader opened the chat. Set `ui.enableRemoteImages: false` to show those images as links instead. Images from your own site still load.
+
+## Performance
+
+- While a reply streams, only its own message renders again, so the cost of a token does not grow with the length of the chat.
+- `useChat()` returns the messages, so a component that calls it renders on every token. If yours only needs the config or the actions, call `useChatSettings()`: it returns the same object without `messages` and `isStreaming`.
+- The agent and provider managers load the first time they are opened.
 
 ## Persistence
 
 Conversations are persisted to `localStorage` automatically when `persistKey` is set (default: `"ai-schadcn-chat:default"`). Pass `persistKey: false` to disable. Switching `persistKey` at runtime switches the storage namespace — handy for multi-user or multi-tenant apps.
 
-## Demo
-
-The repo ships with a Vite-powered demo under `demo/`:
+## Development
 
 ```bash
 pnpm install
-pnpm demo            # starts the demo on http://localhost:5173
-# or
-pnpm install && pnpm dev
+pnpm demo            # the demo, on http://localhost:5173
+pnpm typecheck && pnpm lint && pnpm test:unit
+pnpm test:e2e        # opens the demo in a browser with simulated replies
 ```
 
-Create `demo/.env` with your real key before launching:
+To chat with a real model in the demo, create `demo/.env` (git-ignored) with `VITE_MINIMAX_API_KEY=sk-…`.
 
-```bash
-# demo/.env
-VITE_MINIMAX_API_KEY=sk-…
-```
-
-`demo/.env` is git-ignored.
+To release, set the version in `package.json`, describe it in `CHANGELOG.md` and publish a GitHub Release with the tag `v<version>`. That is what publishes to npm.
 
 ## Build
 
@@ -329,7 +410,8 @@ Output goes to `dist/`:
 - `dist/providers/` — Anthropic, OpenAI, OpenAI-compatible adapters
 - `dist/lib/` — `ChatEngine` + helpers
 - `dist/types/` — pure types (framework-agnostic)
-- `dist/styles.css` — bundled Tailwind output
+- `dist/styles.css` — the chat's own styles
+- `dist/tailwind.css` — the same, plus the class list for Tailwind 4
 
 `scripts/postbuild.mjs` rewrites `dist/package.json` to set `"type": "module"` and `"sideEffects": ["**/*.css"]` so consumer bundlers treat the CSS side-effect correctly under both ESM and CJS resolution.
 

@@ -27,9 +27,10 @@ import {
   Send,
   Settings2,
   Square,
-  X,
 } from "lucide-react";
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -42,6 +43,7 @@ import {
   type ReactNode,
 } from "react";
 import { useChat } from "../../hooks/useChat.js";
+import { useLabels } from "../../hooks/useLabels.js";
 import { useVoiceInput } from "../../lib/voice.js";
 import {
   getActiveProviderId,
@@ -49,7 +51,6 @@ import {
   profileToConfig,
   setActiveProviderId,
 } from "../../lib/providers.js";
-import { ProviderManager } from "./ProviderManager.js";
 import { Button } from "../ui/button.js";
 import { Input, Textarea } from "../ui/input.js";
 import {
@@ -78,6 +79,11 @@ import type {
 } from "../../types/chat.js";
 import { cn } from "../../lib/utils.js";
 
+/** Loaded the first time it is opened. */
+const ProviderManager = lazy(() =>
+  import("./ProviderManager.js").then((m) => ({ default: m.ProviderManager })),
+);
+
 export interface MessageInputProps {
   /** Optional headless submit handler. When omitted, the input calls
    *  `useChat().send(text, attachments)`. */
@@ -105,6 +111,8 @@ export function MessageInput(props: MessageInputProps) {
   const chat = useChat();
   const cfg = chat.config;
   const ui = cfg.ui ?? {};
+
+  const l = useLabels();
 
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([]);
@@ -168,6 +176,7 @@ export function MessageInput(props: MessageInputProps) {
   // permission, browser unsupported) are surfaced through `voice.error`
   // and logged; the textarea stays usable.
   const voice = useVoiceInput({
+    lang: ui.locale,
     onResult: (transcript) => {
       // Append the latest transcript to whatever the user has already
       // typed. This keeps repeated sessions additive (the user can edit
@@ -181,6 +190,7 @@ export function MessageInput(props: MessageInputProps) {
   });
 
   const [providerMgrOpen, setProviderMgrOpen] = useState(false);
+  const [providerMgrLoaded, setProviderMgrLoaded] = useState(false);
   const [providerMgrCreate, setProviderMgrCreate] = useState(false);
   const [activeProviderId, setActiveProvider] = useState<string | null>(() =>
     getActiveProviderId(),
@@ -243,16 +253,12 @@ export function MessageInput(props: MessageInputProps) {
       if (rejected || mimeRejected > 0) {
         const reasons: string[] = [];
         if (rejected) {
-          reasons.push(
-            `${oversized.length} file${oversized.length === 1 ? "" : "s"} over ${maxMb} MB`,
-          );
+          reasons.push(l.filesTooLarge(oversized.length, maxMb));
         }
         if (mimeRejected > 0) {
-          reasons.push(
-            `${mimeRejected} file${mimeRejected === 1 ? "" : "s"} with unsupported type`,
-          );
+          reasons.push(l.filesUnsupported(mimeRejected));
         }
-        const msg = `Rejected ${reasons.join(" and ")}.`;
+        const msg = l.filesRejected(reasons);
         // eslint-disable-next-line no-console
         console.warn(`[MessageInput] ${msg}`, { maxMb, acceptedTypes });
         flashFileError(msg);
@@ -283,6 +289,7 @@ export function MessageInput(props: MessageInputProps) {
       chat.conversationId,
       ui.maxFileSizeMb,
       ui.acceptedFileTypes,
+      l,
     ],
   );
 
@@ -309,6 +316,7 @@ export function MessageInput(props: MessageInputProps) {
 
   const openProviderMgr = (create: boolean) => {
     setProviderMgrCreate(create);
+    setProviderMgrLoaded(true);
     setProviderMgrOpen(true);
   };
 
@@ -330,8 +338,7 @@ export function MessageInput(props: MessageInputProps) {
       <div
         className={cn(
           "mx-auto w-full max-w-3xl rounded-2xl border bg-card/80 p-2 backdrop-blur-xl transition-[box-shadow,border-color] duration-200",
-          "border-border/70 shadow-[0_2px_8px_-4px_oklch(var(--foreground)/0.1)]",
-          "focus-within:border-primary/50 focus-within:shadow-[0_0_0_1px_oklch(var(--primary)/0.35),0_10px_30px_-12px_oklch(var(--glow)/0.5)]",
+          "chat-composer border-border/70",
           dragOver && "border-primary/60 ring-2 ring-primary/30",
           contentClassName,
         )}
@@ -351,8 +358,8 @@ export function MessageInput(props: MessageInputProps) {
                   <Loader2 className="size-4 animate-spin" />
                 </AttachmentMedia>
                 <AttachmentContent>
-                  <AttachmentTitle>Uploading…</AttachmentTitle>
-                  <AttachmentDescription>reading file</AttachmentDescription>
+                  <AttachmentTitle>{l.uploading}</AttachmentTitle>
+                  <AttachmentDescription>{l.readingFile}</AttachmentDescription>
                 </AttachmentContent>
               </Attachment>
             ))}
@@ -378,14 +385,14 @@ export function MessageInput(props: MessageInputProps) {
                     size="icon"
                     className="size-9 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
                     onClick={() => fileInputRef.current?.click()}
-                    aria-label="Attach files"
+                    aria-label={l.attachFiles}
                     disabled={disabled}
                   >
                     <Paperclip className="size-[18px]" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  Attach files (images, PDFs, text)
+                  {l.attachFilesTooltip}
                 </TooltipContent>
               </Tooltip>
             </>
@@ -406,7 +413,7 @@ export function MessageInput(props: MessageInputProps) {
                     if (voice.listening) voice.stop();
                     else voice.start();
                   }}
-                  aria-label={voice.listening ? "Stop dictation" : "Start dictation"}
+                  aria-label={voice.listening ? l.stopDictation : l.startDictation}
                   disabled={disabled}
                 >
                   {voice.listening ? (
@@ -417,7 +424,7 @@ export function MessageInput(props: MessageInputProps) {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {voice.listening ? "Stop dictation" : "Start dictation"}
+                {voice.listening ? l.stopDictation : l.startDictation}
               </TooltipContent>
             </Tooltip>
           )}
@@ -427,7 +434,8 @@ export function MessageInput(props: MessageInputProps) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={ui.placeholder ?? "Ask anything…"}
+            placeholder={ui.placeholder ?? l.placeholder}
+            aria-label={ui.placeholder ?? l.placeholder}
             rows={1}
             disabled={disabled}
             className="max-h-[200px] min-h-[40px] flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1 py-2 text-[0.9375rem] shadow-none scrollbar-thin transition-[height] duration-150 ease-out focus-visible:ring-0 focus-visible:ring-offset-0 motion-reduce:transition-none"
@@ -447,7 +455,7 @@ export function MessageInput(props: MessageInputProps) {
               size="icon"
               className="size-9 shrink-0 rounded-xl"
               onClick={() => chat.abort()}
-              aria-label="Stop generating"
+              aria-label={l.stopGenerating}
             >
               <Square className="size-3.5 fill-current" />
             </Button>
@@ -461,7 +469,7 @@ export function MessageInput(props: MessageInputProps) {
               type="submit"
               size="icon"
               disabled={!canSend}
-              aria-label="Send message"
+              aria-label={l.sendMessage}
               className={cn(
                 "size-9 shrink-0 rounded-xl border-0 text-primary-foreground transition-all",
                 canSend
@@ -475,16 +483,19 @@ export function MessageInput(props: MessageInputProps) {
         </div>
       </div>
 
-      <p className={cn("mx-auto mt-2 max-w-3xl px-1 text-center text-[11px] text-muted-foreground/70", contentClassName)}>
-        Press{" "}
-        <kbd className="rounded border border-border/70 bg-muted/60 px-1 font-sans text-[10px]">
-          Enter
-        </kbd>{" "}
-        to send ·{" "}
-        <kbd className="rounded border border-border/70 bg-muted/60 px-1 font-sans text-[10px]">
-          Shift+Enter
-        </kbd>{" "}
-        for a new line
+      <p className={cn("mx-auto mt-2 max-w-3xl px-1 text-center text-[11px] text-muted-foreground", contentClassName)}>
+        {l.inputHint.split(/(\{enter\}|\{shiftEnter\})/).map((part, i) =>
+          part === "{enter}" || part === "{shiftEnter}" ? (
+            <kbd
+              key={i}
+              className="rounded border border-border/70 bg-muted/60 px-1 font-sans text-[10px]"
+            >
+              {part === "{enter}" ? l.enterKey : l.shiftEnterKey}
+            </kbd>
+          ) : (
+            part
+          ),
+        )}
       </p>
 
       {fileError && (
@@ -499,17 +510,21 @@ export function MessageInput(props: MessageInputProps) {
       {dragOver && (
         <div className="pointer-events-none absolute inset-2 flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5 text-sm font-medium text-primary backdrop-blur-sm">
           <FileText className="size-4" />
-          Drop files to attach
+          {l.dropFiles}
         </div>
       )}
 
-      <ProviderManager
-        open={providerMgrOpen}
-        onOpenChange={setProviderMgrOpen}
-        activeProviderId={activeProviderId}
-        onApply={(p) => applyProvider(p)}
-        startInCreate={providerMgrCreate}
-      />
+      {providerMgrLoaded && (
+        <Suspense fallback={null}>
+          <ProviderManager
+            open={providerMgrOpen}
+            onOpenChange={setProviderMgrOpen}
+            activeProviderId={activeProviderId}
+            onApply={(p) => applyProvider(p)}
+            startInCreate={providerMgrCreate}
+          />
+        </Suspense>
+      )}
     </form>
   );
 }
@@ -525,6 +540,7 @@ function ModelSwitcher({
   onPick: (profile: ProviderProfile, model: ModelDescriptor) => void;
   onManage: () => void;
 }) {
+  const l = useLabels();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const providers = useMemo(() => (open ? listProviders() : []), [open]);
@@ -608,19 +624,20 @@ function ModelSwitcher({
           variant="ghost"
           size="sm"
           className="hidden h-9 shrink-0 gap-1 rounded-xl border border-border/60 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
-          aria-label="Select model"
+          aria-label={l.selectModel}
         >
           <span className="max-w-[120px] truncate font-mono text-[11px]">
-            {currentModelId || "Select model"}
+            {currentModelId || l.selectModel}
           </span>
           <ChevronDown className="size-3 opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" aria-label={l.selectModel} className="w-80 p-0">
         <div className="border-b p-2">
           <Input
             type="text"
-            placeholder="Search providers & models…"
+            placeholder={l.searchModels}
+            aria-label={l.searchModels}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="h-8 text-xs"
@@ -629,7 +646,7 @@ function ModelSwitcher({
         <div className="max-h-72 overflow-y-auto p-1">
           {groups.length === 0 ? (
             <div className="p-4 text-center text-xs text-muted-foreground">
-              No models found
+              {l.noModels}
             </div>
           ) : (
             groups.map(({ provider, models }) => (
@@ -638,24 +655,24 @@ function ModelSwitcher({
                   <span className="text-sm leading-none">{provider.icon}</span>
                   {provider.name}
                   {!provider.apiKey && provider.kind !== "chrome-builtin" && (
-                    <span className="rounded bg-muted px-1 text-[8px] normal-case text-muted-foreground/70">
-                      no key
+                    <span className="rounded bg-muted px-1 text-[8px] normal-case text-muted-foreground">
+                      {l.noKey}
                     </span>
                   )}
                   {isLocalProvider(provider) &&
                     (localStatus[provider.id] === "up" ? (
                       <span
-                        title="Reachable local server"
-                        className="rounded bg-emerald-500/15 px-1 text-[8px] normal-case text-emerald-500/90"
+                        title={l.localServerTooltip}
+                        className="rounded bg-muted px-1 text-[8px] normal-case text-[color:var(--chat-success)]"
                       >
-                        local
+                        {l.localServer}
                       </span>
                     ) : (
                       <span
-                        title="Local server not responding — start it and set the URL before use"
-                        className="rounded bg-amber-500/15 px-1 text-[8px] normal-case text-amber-500/90"
+                        title={l.offlineServerTooltip}
+                        className="rounded bg-muted px-1 text-[8px] normal-case text-[color:var(--chat-warning)]"
                       >
-                        offline
+                        {l.offlineServer}
                       </span>
                     ))}
                 </p>
@@ -704,7 +721,7 @@ function ModelSwitcher({
             className="h-8 w-full justify-start gap-2 rounded-sm px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
           >
             <Settings2 className="size-3.5" />
-            Manage providers &amp; models…
+            {l.manageProviders}
           </Button>
         </div>
       </PopoverContent>

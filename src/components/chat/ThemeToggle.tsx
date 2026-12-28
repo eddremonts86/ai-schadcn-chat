@@ -2,12 +2,13 @@
  * ThemeToggle — a small, dependency-free light/dark switch.
  *
  * Toggles the `.dark` class on <html>, persists the choice to localStorage
- * (key: `ai-schadcn-theme`), and falls back to the OS preference on first
- * load. Animated sun/moon crossfade. Safe to render anywhere; it manages the
+ * (key: `ai-schadcn-theme`), and leaves the page as the app set it until the
+ * reader uses the switch. Animated sun/moon crossfade. Safe to render anywhere; it manages the
  * document class itself so it works without a theme provider.
  */
 import { Moon, Sun } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useLabels } from "../../hooks/useLabels.js";
 import { Button } from "../ui/button.js";
 import {
   Tooltip,
@@ -19,18 +20,13 @@ const STORAGE_KEY = "ai-schadcn-theme";
 
 type Theme = "light" | "dark";
 
-function getInitialTheme(): Theme {
-  if (typeof document === "undefined") return "light";
-  if (document.documentElement.classList.contains("dark")) return "dark";
+function storedTheme(): Theme | null {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "light" || stored === "dark") return stored;
+    return stored === "light" || stored === "dark" ? stored : null;
   } catch {
-    /* ignore */
+    return null;
   }
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
 }
 
 function applyTheme(theme: Theme) {
@@ -40,12 +36,13 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
+  const l = useLabels();
   const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
-    const initial = getInitialTheme();
-    setTheme(initial);
-    applyTheme(initial);
+    const stored = storedTheme();
+    if (stored) applyTheme(stored);
+    setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
   }, []);
 
   const toggle = useCallback(() => {
@@ -71,7 +68,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           variant="ghost"
           size="icon-sm"
           onClick={toggle}
-          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          aria-label={isDark ? l.switchToLight : l.switchToDark}
           className={["relative", className].filter(Boolean).join(" ")}
         >
           <Sun
@@ -82,7 +79,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{isDark ? "Light mode" : "Dark mode"}</TooltipContent>
+      <TooltipContent>{isDark ? l.lightMode : l.darkMode}</TooltipContent>
     </Tooltip>
   );
 }

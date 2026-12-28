@@ -57,7 +57,7 @@ export function UnifiedPlayground(): ReactElement {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <div className="h-[min(760px,80dvh)] w-full">
-          <ChatPanel config={baseConfig} layout="panel" className="shadow-2xl" />
+          <ChatPanel config={baseConfig} className="shadow-2xl" />
         </div>
 
         {/* Desktop sidebar */}
@@ -930,6 +930,7 @@ defaultConfig({
 
   // UI - render slots
   if (
+    field.path === "ui.markdownComponents" ||
     field.path === "ui.renderMessage" ||
     field.path === "ui.renderHeader" ||
     field.path === "ui.renderFooter"
@@ -945,11 +946,11 @@ defaultConfig({
       if (msg.role === "assistant") {
         return (
           <div className="rounded-xl border border-primary/40 bg-primary/5 p-3">
-            {defaultRender(msg)}
+            {defaultRender()}
           </div>
         );
       }
-      return defaultRender(msg);
+      return defaultRender();
     },
   },
 })`}

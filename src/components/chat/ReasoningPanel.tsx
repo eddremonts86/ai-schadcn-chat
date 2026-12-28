@@ -12,6 +12,7 @@ import {
   CollapsibleTrigger,
 } from "../ui/collapsible.js";
 import { Button } from "../ui/button.js";
+import { useLabels } from "../../hooks/useLabels.js";
 import { cn } from "../../lib/utils.js";
 
 export interface ReasoningPanelProps {
@@ -21,6 +22,7 @@ export interface ReasoningPanelProps {
 }
 
 export function ReasoningPanel({ reasoning, active }: ReasoningPanelProps) {
+  const l = useLabels();
   const [open, setOpen] = useState(Boolean(active));
 
   // Follow the live state: open while thinking, collapse when done.
@@ -41,9 +43,9 @@ export function ReasoningPanel({ reasoning, active }: ReasoningPanelProps) {
         >
           <Lightbulb className={cn("size-3.5", active && "text-primary")} />
           {active ? (
-            <span className="shimmer">Thinking…</span>
+            <span className="shimmer">{l.thinking}</span>
           ) : (
-            "Thought process"
+            l.thoughtProcess
           )}
           <ChevronRight className="size-3 opacity-60 transition-transform group-data-[state=open]/think:rotate-90" />
         </Button>

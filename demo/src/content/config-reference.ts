@@ -662,6 +662,27 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       example: `ui: { placeholder: "How do I connect OpenAI?" }`,
     },
     {
+      path: "ui.labels",
+      name: "ui.labels",
+      type: "literal",
+      defaultValue: "labelsEn",
+      required: false,
+      description:
+        "Fixed UI texts. Pass labelsEs, labelsDa, or only the texts you want to change; the rest stay in English.",
+      example: `import { labelsEs } from "@edd_remonts/ai-schadcn-chat";
+
+ui: { labels: labelsEs, locale: "es" }`,
+    },
+    {
+      path: "ui.locale",
+      name: "ui.locale",
+      type: "string",
+      defaultValue: "undefined (browser language)",
+      required: false,
+      description: "Language tag used for dates, numbers and dictation.",
+      example: `ui: { locale: "da" }`,
+    },
+    {
       path: "ui.greeting",
       name: "ui.greeting",
       type: "string",
@@ -772,13 +793,26 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       example: `ui: { enableMarkdown: false }`,
     },
     {
-      path: "ui.enableMdx",
-      name: "ui.enableMdx",
+      path: "ui.enableRemoteImages",
+      name: "ui.enableRemoteImages",
       type: "boolean",
       defaultValue: "true",
       required: false,
-      description: "Allow MDX-style components inside markdown.",
-      example: `ui: { enableMdx: false }`,
+      description:
+        "Load images that replies link to on other sites. When false they show as links, so nothing is requested until the reader opens one.",
+      example: `ui: { enableRemoteImages: false }`,
+    },
+    {
+      path: "ui.markdownComponents",
+      name: "ui.markdownComponents",
+      type: "object",
+      defaultValue: "undefined",
+      required: false,
+      description:
+        "Your own components for Markdown elements, merged over the defaults (react-markdown's Components type).",
+      example: `const markdownComponents = { a: MyLink };
+
+ui: { markdownComponents }`,
     },
     {
       path: "ui.enableCodeHighlight",
@@ -786,7 +820,7 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       type: "boolean",
       defaultValue: "true",
       required: false,
-      description: "Syntax-highlight code blocks via rehype-highlight.",
+      description: "Syntax-highlight code blocks that name their language.",
       example: `ui: { enableCodeHighlight: false }`,
     },
     {
@@ -826,13 +860,13 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       example: `ui: { enableRegenerate: false }`,
     },
     {
-      path: "ui.enableEdit",
-      name: "ui.enableEdit",
+      path: "ui.enableEditAndResend",
+      name: "ui.enableEditAndResend",
       type: "boolean",
       defaultValue: "true",
       required: false,
       description: "Allow editing and re-sending user messages.",
-      example: `ui: { enableEdit: false }`,
+      example: `ui: { enableEditAndResend: false }`,
     },
     // Attachments
     {
@@ -869,8 +903,18 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       defaultValue: '"system"',
       required: false,
       description:
-        "Theme preference. 'system' follows the OS preference; users can override via the ThemeToggle.",
+        "'system' follows the page. 'dark' and 'light' fix the panel by putting that class on it, and hide the switch in the header.",
       example: `ui: { theme: "dark" }`,
+    },
+    {
+      path: "ui.showThemeToggle",
+      name: "ui.showThemeToggle",
+      type: "boolean",
+      defaultValue: "true",
+      required: false,
+      description:
+        "Light/dark switch in the header. It changes the whole page, so hide it if your app has its own.",
+      example: `ui: { showThemeToggle: false }`,
     },
     {
       path: "ui.accentColor",
@@ -888,7 +932,7 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       type: "string",
       defaultValue: "undefined (inherits)",
       required: false,
-      description: "Override the chat font-family CSS variable.",
+      description: "Font of the panel. Code keeps its monospace font.",
       example: `ui: { fontFamily: "'Inter', system-ui, sans-serif" }`,
     },
     {
@@ -898,7 +942,7 @@ personality: { tone: "wry" }          // custom string → pass-through`,
       enumValues: ['"compact"', '"comfortable"', '"spacious"'],
       defaultValue: '"comfortable"',
       required: false,
-      description: "Spacing preset — controls message padding and line-height.",
+      description: "Space between messages and inside the bubbles.",
       example: `ui: { density: "compact" }`,
     },
     // Layout
@@ -960,10 +1004,10 @@ ui: { height: "min(80dvh, 760px)" }`,
       defaultValue: "undefined",
       required: false,
       description:
-        "Replace the default per-message render. Receives a ChatMessage; return whatever you want shown in its place.",
+        "Replace the render of each message. Receives the message and a function that returns the default render.",
       example: `ui: {
-  renderMessage: (msg) =>
-    msg.role === "assistant" ? <MyBrandedBubble msg={msg} /> : null,
+  renderMessage: (msg, defaultRender) =>
+    msg.role === "assistant" ? <MyBrandedBubble msg={msg} /> : defaultRender(),
 }`,
     },
     {
