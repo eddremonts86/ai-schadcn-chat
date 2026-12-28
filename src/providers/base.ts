@@ -206,8 +206,11 @@ function toParseError(message: string): ChatError {
 }
 
 export function toChatError(err: unknown): ChatError {
-  if (err && typeof err === "object" && "code" in err && "message" in err) {
-    return err as ChatError;
+  if (err && typeof err === "object" && "message" in err) {
+    // What the browser throws when a stream is stopped. Checked by name: a
+    // DOMException also has a `code`, a number that is not one of ours.
+    if ("name" in err && err.name === "AbortError") return toAbortError();
+    if ("code" in err && typeof err.code === "string") return err as ChatError;
   }
   const e = toError(err);
   return {

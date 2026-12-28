@@ -3,7 +3,6 @@ import type {
   ChatConfig,
   ChatError,
   ChatMessage,
-  ChatResponseChunk,
   ConversationMeta,
   ProviderAdapter,
   Role,
@@ -345,11 +344,13 @@ export class ChatEngine {
       status: "streaming",
     };
     conv.messages.push(assistantMsg);
+    // Before the first token: this is what shows the typing dots and Stop.
+    this.emit();
 
     const maxIter = 8;
     for (let iter = 0; iter < maxIter; iter++) {
       try {
-        const { toolCalls, finished, finalUsage, model } =
+        const { toolCalls, finalUsage, model } =
           await this.streamAssistantTurn(assistantMsg, conv);
 
         if (toolCalls.length > 0) {
@@ -389,13 +390,13 @@ export class ChatEngine {
           continue;
         }
 
-        if (finished) {
-          assistantMsg.status = "complete";
-          assistantMsg.completedAt = Date.now();
-          if (finalUsage) assistantMsg.usage = finalUsage;
-          if (model) assistantMsg.model = model;
-          break;
-        }
+        // No calls left to answer, so the turn is over, also when the server
+        // closes the stream without a finish reason.
+        assistantMsg.status = "complete";
+        assistantMsg.completedAt = Date.now();
+        if (finalUsage) assistantMsg.usage = finalUsage;
+        if (model) assistantMsg.model = model;
+        break;
       } catch (err) {
         const ce = toChatError(err);
         assistantMsg.status = "error";
@@ -415,7 +416,6 @@ export class ChatEngine {
   /**
    * Streams one assistant message. Returns:
    * - toolCalls: tool_use / tool_calls chunks collected during the stream
-   * - finished: true if the API emitted a non-tool finish reason
    * - finalUsage / model: usage & model metadata when available
    */
   private async streamAssistantTurn(
@@ -423,7 +423,6 @@ export class ChatEngine {
     conv: ConversationState,
   ): Promise<{
     toolCalls: ToolCallRecord[];
-    finished: boolean;
     finalUsage?: ChatMessage["usage"];
     model?: string;
   }> {
@@ -436,7 +435,6 @@ export class ChatEngine {
     >();
     let buffer = "";
     let reasoningBuffer = "";
-    let finishReason: ChatResponseChunk["finishReason"];
     let finalUsage: ChatMessage["usage"];
     let finalModel: string | undefined;
 
@@ -458,12 +456,10 @@ export class ChatEngine {
         // "Technical details". Writing it into the content as well showed it
         // twice, and left a bubble whose only content was "[error] ..." when
         // the failure arrived before any tokens.
-        finishReason = "error";
         break;
       }
       if (chunk.model) finalModel = chunk.model;
       if (chunk.usage) finalUsage = chunk.usage;
-      if (chunk.finishReason) finishReason = chunk.finishReason;
       if (chunk.delta) {
         if (!assistantMsg.startedAt) assistantMsg.startedAt = Date.now();
         if (chunk.delta.startsWith("\u0000think:")) {
@@ -510,9 +506,7 @@ export class ChatEngine {
       publish();
     }
 
-    const finished = finishReason === "stop" || finishReason === "length" || finishReason === "content_filter";
-    const hasToolCalls = toolCalls.length > 0;
-    return { toolCalls, finished: finished && !hasToolCalls, finalUsage, model: finalModel };
+    return { toolCalls, finalUsage, model: finalModel };
   }
 
   private async runTool(
