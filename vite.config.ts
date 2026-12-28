@@ -36,7 +36,7 @@ export default defineConfig({
         "tailwind-merge",
         "react-markdown",
         "remark-gfm",
-        "rehype-highlight",
+        /^@tanstack\/highlight\//,
         "rehype-raw",
         "rehype-sanitize",
       ],

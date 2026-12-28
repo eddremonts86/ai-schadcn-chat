@@ -75,7 +75,6 @@ export default defineConfig({
       "morphicons/react",
       "react-markdown",
       "remark-gfm",
-      "rehype-highlight",
       "rehype-raw",
       "rehype-sanitize",
     ],

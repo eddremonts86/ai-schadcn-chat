@@ -807,7 +807,7 @@ ui: { labels: labelsEs, locale: "es" }`,
       type: "boolean",
       defaultValue: "true",
       required: false,
-      description: "Syntax-highlight code blocks via rehype-highlight.",
+      description: "Syntax-highlight code blocks that name their language.",
       example: `ui: { enableCodeHighlight: false }`,
     },
     {

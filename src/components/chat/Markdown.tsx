@@ -5,10 +5,10 @@
  *
  * Pipeline: react-markdown + remark-gfm (tables/strikethrough/autolinks) +
  * rehype-raw (inline HTML) + rehype-sanitize (allowed elements/attributes) +
- * rehype-highlight (highlight.js token classes, themed in globals.css). The
- * order matters: sanitize must follow raw, and highlight must follow sanitize
- * so its token classes are kept. The renderer is memoized so re-renders during
- * streaming only re-parse when the text actually changes.
+ * rehypeCodeBlocks (highlight.js token classes, themed by the app). The order
+ * matters: sanitize must follow raw, and highlighting must follow sanitize so
+ * its token classes are kept. The renderer is memoized, and parsing is deferred
+ * so a very long reply does not block typing or scrolling while it streams.
  *
  * Styling: when `typeset` is set, the container gets `typeset` + the chosen
  * preset class + CSS variables for any rhythm overrides. When omitted or
@@ -17,14 +17,14 @@
  * apply — Tailwind utilities win specificity over typeset's `:where()` rules.
  */
 import { Check, Copy } from "lucide-react";
-import { memo, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useDeferredValue, useState, type CSSProperties, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
-import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Button } from "../ui/button.js";
 import { useLabels } from "../../hooks/useLabels.js";
+import { rehypeCodeBlocks } from "../../lib/highlight.js";
 import { cn } from "../../lib/utils.js";
 import type { TypesetConfig } from "../../types/chat.js";
 
@@ -136,22 +136,19 @@ export const Markdown = memo(function Markdown({
 }: MarkdownProps) {
   const containerClass = typesetClassName(typeset);
   const containerStyle = typesetInlineStyle(typeset);
-  // rehypePlugins: omit `rehype-highlight` when `enableCodeHighlight` is off.
-// react-markdown's Pluggable[] type is `[Plugin, ...params]`; we cast so we
-// can branch at runtime without TypeScript narrowing the array shape.
-const rehypePlugins = (
-  enableCodeHighlight
-    ? [rehypeRaw, rehypeSanitize, [rehypeHighlight, { detect: true, ignoreMissing: true }]]
-    : [rehypeRaw, rehypeSanitize]
-) as Parameters<typeof ReactMarkdown>[0]["rehypePlugins"];
+  const source = useDeferredValue(children);
   return (
     <div
       className={cn(containerClass, className)}
       style={containerStyle}
     >
       <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={rehypePlugins}
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[
+          rehypeRaw,
+          rehypeSanitize,
+          [rehypeCodeBlocks, { highlight: enableCodeHighlight }],
+        ]}
         components={{
           p: ({ children }) => <p className="my-2.5">{children}</p>,
           a: ({ children, href }) => (
@@ -224,7 +221,7 @@ const rehypePlugins = (
             </td>
           ),
           code: ({ className: cls, children, ...props }) => {
-            const isBlock = /language-/.test(cls ?? "");
+            const isBlock = /\bhljs\b/.test(cls ?? "");
             if (!isBlock) {
               return (
                 <code
@@ -261,7 +258,7 @@ const rehypePlugins = (
           },
         }}
       >
-        {children}
+        {source}
       </ReactMarkdown>
     </div>
   );
