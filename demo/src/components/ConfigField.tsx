@@ -20,34 +20,36 @@ export function ConfigField({ field }: { field: ConfigFieldEntry }): ReactElemen
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="rounded-xl border border-border/60 bg-card/40 transition-colors hover:border-border data-[state=open]:border-border data-[state=open]:bg-card/60"
+      className="rounded-xl border border-border/60 bg-card/40 transition-colors hover:border-border data-[open]:border-border data-[open]:bg-card/60"
     >
-      <CollapsibleTrigger asChild>
-        <button
-          type="button"
-          className="group flex w-full items-start justify-between gap-3 px-4 py-3 text-left"
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="font-mono text-sm font-semibold text-foreground">
-                {field.name}
-              </code>
-              <TypeChip type={field.type} />
-              {field.required && (
-                <Badge variant="destructive" className="px-1.5 py-0 text-[10px] uppercase">
-                  required
-                </Badge>
-              )}
-              <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-                default: <span className="text-foreground/80">{field.defaultValue}</span>
-              </span>
-            </div>
-            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:hidden">
-              {field.description.split("\n")[0]}
-            </p>
+      <CollapsibleTrigger
+        render={
+          <button
+            type="button"
+            className="group flex w-full items-start justify-between gap-3 px-4 py-3 text-left"
+          />
+        }
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="font-mono text-sm font-semibold text-foreground">
+              {field.name}
+            </code>
+            <TypeChip type={field.type} />
+            {field.required && (
+              <Badge variant="destructive" className="px-1.5 py-0 text-[10px] uppercase">
+                required
+              </Badge>
+            )}
+            <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
+              default: <span className="text-foreground/80">{field.defaultValue}</span>
+            </span>
           </div>
-          <ChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
-        </button>
+          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:hidden">
+            {field.description.split("\n")[0]}
+          </p>
+        </div>
+        <ChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[panel-open]:rotate-180" />
       </CollapsibleTrigger>
 
       <CollapsibleContent className="border-t border-border/60 px-4 pb-4 pt-3">

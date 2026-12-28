@@ -3,7 +3,7 @@
  * `@edd_remonts/ai-schadcn-chat/components`.
  *
  * The chat sub-namespace is built on top of the official shadcn
- * `radix-rhea` blocks (Message / Bubble / Attachment / Marker /
+ * `base-rhea` blocks (Message / Bubble / Attachment / Marker /
  * MessageScroller), plus a thin local `MessageInput` adapter that the
  * shadcn-ui repo does not ship itself.
  */
@@ -30,7 +30,7 @@ export * from "./chat/ChatProvider.js";
 export * from "./chat/ChatPanel.js";
 export * from "./chat/ChatHeader.js";
 
-// Official shadcn radix-rhea components, vendored locally.
+// Official shadcn base-rhea components, vendored locally.
 export {
   Attachment,
   AttachmentGroup,

@@ -1,15 +1,15 @@
 /**
- * Attachment — sourced from `apps/v4/styles/radix-rhea/ui/attachment.tsx` in
+ * Attachment — sourced from `apps/v4/styles/base-rhea/ui/attachment.tsx` in
  * the official `shadcn-ui/ui` repo (https://github.com/shadcn-ui/ui).
  *
  * Source paths in the original module were remapped:
  *   - `@/lib/utils`                          → `../../lib/utils.js`
- *   - `radix-ui` (Slot.Root)                 → `@radix-ui/react-slot`
- *   - `@/styles/radix-rhea/ui/button`        → `../ui/button.js`
+ *   - `@/styles/base-rhea/ui/button`         → `../ui/button.js`
  */
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "@radix-ui/react-slot";
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
 
 import { cn } from "../../lib/utils.js";
 import { Button } from "../ui/button.js";
@@ -171,22 +171,22 @@ function AttachmentAction({
 
 function AttachmentTrigger({
   className,
-  asChild = false,
+  render,
   type,
   ...props
-}: React.ComponentProps<"button"> & {
-  asChild?: boolean;
-}) {
-  const Comp = asChild ? Slot : "button";
-
-  return (
-    <Comp
-      data-slot="attachment-trigger"
-      type={asChild ? undefined : (type ?? "button")}
-      className={cn("absolute inset-0 z-10 outline-none", className)}
-      {...props}
-    />
-  );
+}: useRender.ComponentProps<"button">) {
+  return useRender({
+    defaultTagName: "button",
+    render,
+    state: { slot: "attachment-trigger" },
+    props: mergeProps<"button">(
+      {
+        type: render ? type : (type ?? "button"),
+        className: cn("absolute inset-0 z-10 outline-none", className),
+      },
+      props,
+    ),
+  });
 }
 
 function AttachmentGroup({ className, ...props }: React.ComponentProps<"div">) {

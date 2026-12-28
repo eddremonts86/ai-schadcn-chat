@@ -163,7 +163,7 @@ it("announces a reply once, when it is complete", async () => {
 
 it("links every field of the agent form to its label", async () => {
   render(<ChatPanel config={base} />);
-  fireEvent.keyDown(screen.getByRole("button", { name: "More" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: /Manage agents/ }));
   fireEvent.click(await screen.findByRole("button", { name: "New agent" }));
   for (const name of ["Icon", "Name", "Description", "System prompt", "Tone", /Starter suggestions/]) {

@@ -1,25 +1,37 @@
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
+import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import { forwardRef, type ElementRef } from "react";
 import { cn } from "../../lib/utils.js";
+import type { PartProps } from "./types.js";
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 export const Tooltip = TooltipPrimitive.Root;
 export const TooltipTrigger = TooltipPrimitive.Trigger;
 
 export const TooltipContent = forwardRef<
-  ElementRef<typeof TooltipPrimitive.Content>,
-  ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
+  ElementRef<typeof TooltipPrimitive.Popup>,
+  PartProps<typeof TooltipPrimitive.Popup> &
+    Pick<
+      TooltipPrimitive.Positioner.Props,
+      "side" | "sideOffset" | "align" | "alignOffset"
+    >
+>(({ className, side, sideOffset = 4, align, alignOffset, ...props }, ref) => (
   <TooltipPrimitive.Portal>
-    <TooltipPrimitive.Content
-      ref={ref}
+    <TooltipPrimitive.Positioner
+      className="isolate z-50"
+      side={side}
       sideOffset={sideOffset}
-      className={cn(
-        "z-50 overflow-hidden rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow",
-        className,
-      )}
-      {...props}
-    />
+      align={align}
+      alignOffset={alignOffset}
+    >
+      <TooltipPrimitive.Popup
+        ref={ref}
+        className={cn(
+          "overflow-hidden rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow",
+          className,
+        )}
+        {...props}
+      />
+    </TooltipPrimitive.Positioner>
   </TooltipPrimitive.Portal>
 ));
 TooltipContent.displayName = "TooltipContent";

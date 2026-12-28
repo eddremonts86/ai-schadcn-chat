@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
-import { TooltipProvider } from "@radix-ui/react-tooltip";
+import { TooltipProvider } from "../../src/components/ui/tooltip.js";
 
 const sendMock = vi.fn().mockResolvedValue(undefined);
 const abortMock = vi.fn();
@@ -24,7 +24,7 @@ import { MessageInput } from "../../src/components/chat/MessageInput.js";
 
 function renderInput(props: Partial<React.ComponentProps<typeof MessageInput>> = {}) {
   return render(
-    <TooltipProvider delayDuration={0}>
+    <TooltipProvider delay={0}>
       <MessageInput {...props} />
     </TooltipProvider>,
   );

@@ -61,7 +61,7 @@ export function ChatPanel({ config, ...surface }: ChatPanelProps): ReactNode {
   // parent provider we create one so the panel works standalone too.
   const outer = useOptionalChatSettings();
   const tree = (
-    <TooltipProvider delayDuration={200}>
+    <TooltipProvider delay={200}>
       <ChatSurface {...surface} />
     </TooltipProvider>
   );

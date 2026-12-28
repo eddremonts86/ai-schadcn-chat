@@ -46,5 +46,39 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "New agent" }).click();
     await expect(page.getByLabel("System prompt")).toBeVisible();
     expect(await problems(page, "[role=dialog]")).toEqual([]);
+
+    // The select shows the label of its value, and its list is above the dialog.
+    const tone = page.getByRole("combobox", { name: "Tone" });
+    await expect(tone).toHaveText("Friendly");
+    await tone.click();
+    expect(await problems(page, "[role=listbox]")).toEqual([]);
+    await page.getByRole("option", { name: "Concise" }).click();
+    await expect(tone).toHaveText("Concise");
+    await expect(page.getByRole("listbox")).toBeHidden();
   });
 }
+
+test("menus and dialogs work with the keyboard and give the focus back", async ({ page }) => {
+  await page.goto("/");
+  const more = page.locator("[data-chat-panel]").first().getByRole("button", { name: "More" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const manage = page.getByRole("menuitem", { name: /Manage agents/ });
+  await expect(manage).toBeFocused();
+  expect(await problems(page, "[role=menu]")).toEqual([]);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: /Clear this conversation/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(manage).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 12; i++) await page.keyboard.press("Tab");
+  expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
+});

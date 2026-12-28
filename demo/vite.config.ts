@@ -58,19 +58,19 @@ export default defineConfig({
   },
   optimizeDeps: {
     // Pre-bundle the heavy package deps so first-paint isn't a waterfall of
-    // dev-mode transforms for every Radix primitive.
+    // dev-mode transforms for every Base UI primitive.
     include: [
       "react",
       "react-dom",
       "react-dom/client",
-      "@radix-ui/react-tooltip",
-      "@radix-ui/react-dropdown-menu",
-      "@radix-ui/react-dialog",
-      "@radix-ui/react-popover",
-      "@radix-ui/react-scroll-area",
-      "@radix-ui/react-avatar",
-      "@radix-ui/react-switch",
-      "@radix-ui/react-tabs",
+      "@base-ui/react/tooltip",
+      "@base-ui/react/menu",
+      "@base-ui/react/dialog",
+      "@base-ui/react/popover",
+      "@base-ui/react/scroll-area",
+      "@base-ui/react/avatar",
+      "@base-ui/react/switch",
+      "@base-ui/react/tabs",
       "lucide-react",
       "lucide",
       "morphicons/react",

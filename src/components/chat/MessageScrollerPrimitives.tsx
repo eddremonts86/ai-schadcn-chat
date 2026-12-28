@@ -1,5 +1,5 @@
 /**
- * Local MessageScroller primitives — API-compatible with the radix-rhea
+ * Local MessageScroller primitives — API-compatible with the base-rhea
  * wrapper that consumes `@shadcn/react/message-scroller`.
  *
  * The upstream `@shadcn/react` package is a workspace-only package in the
@@ -16,7 +16,7 @@
  *   - hooks: `useMessageScroller`, `useMessageScrollerScrollable`,
  *            `useMessageScrollerVisibility`
  *
- * This implementation intentionally covers only the behaviours the radix-rhea
+ * This implementation intentionally covers only the behaviours the base-rhea
  * styled components rely on (auto-scroll, jump-to-end, scroll-anchor on last
  * item, viewport visibility). Anything more advanced is left to consumers.
  */

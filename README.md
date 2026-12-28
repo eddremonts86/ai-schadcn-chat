@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/@edd_remonts/ai-schadcn-chat.svg)](https://www.npmjs.com/package/@edd_remonts/ai-schadcn-chat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[Changelog](./CHANGELOG.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
+[Changelog](./CHANGELOG.md) · [Moving from 1.x to 2.0](./docs/migration-2.0.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
 
 ## Demo
 
@@ -38,7 +38,7 @@ The demo ships as a static SPA. Two paths to get it to a host:
 
 - **Three surfaces, one package** — drop in `<ChatPanel />` for an instant chat UI, compose `<ChatProvider />` + `<MessageList />` + `<ChatComposer />` for a custom layout, or use the framework-agnostic `ChatEngine` class without React at all.
 - **Any provider** — native adapters for Anthropic and OpenAI, plus a generic OpenAI-compatible mode that works with OpenRouter, MiniMax, Together, Groq, vLLM, Ollama `/openai` endpoint, etc.
-- **Built on shadcn/ui + Radix** — looks and feels like the rest of the shadcn ecosystem. Tailwind theming carries over.
+- **Built on shadcn/ui + Base UI** — looks and feels like the rest of the shadcn ecosystem. Tailwind theming carries over.
 - **Tools / function calling** — register named tools with JSON-Schema parameters and async handlers; the engine dispatches calls and feeds results back to the model.
 - **Streaming, persistence, retries** — incremental SSE streaming, automatic retry with exponential back-off for 429/5xx, opt-in `localStorage` persistence keyed by `persistKey`.
 - **Markdown and code highlighting** — GFM tables, formatting HTML, syntax-highlighted code with one-click copy, all rendered through `react-markdown` + `remark-gfm` + `@tanstack/highlight` + `rehype-raw` + `rehype-sanitize`. HTML in replies is limited to the `rehype-sanitize` default schema.

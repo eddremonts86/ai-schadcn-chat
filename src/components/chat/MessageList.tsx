@@ -1,7 +1,7 @@
 /**
  * MessageList — the scrolling conversation surface.
  *
- * Built on the radix-rhea `MessageScroller` primitives (off-screen rows use
+ * Built on the base-rhea `MessageScroller` primitives (off-screen rows use
  * `content-visibility: auto` so long threads stay fast). Each row composes an
  * avatar + bubble; assistant/tool content renders as rich Markdown with
  * highlighted code, while user content stays plain text. Empty threads show a
@@ -718,16 +718,18 @@ function ErrorCard({
             </Button>
             {technical && (
               <Collapsible className="min-w-0">
-                <CollapsibleTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 gap-1 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-                  >
-                    <AlertTriangle className="size-3" />
-                    {l.technicalDetails}
-                  </Button>
+                <CollapsibleTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 gap-1 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                    />
+                  }
+                >
+                  <AlertTriangle className="size-3" />
+                  {l.technicalDetails}
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <pre className="mt-2 max-h-40 max-w-full overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted/60 p-2.5 font-mono text-[11px] leading-relaxed text-muted-foreground">
