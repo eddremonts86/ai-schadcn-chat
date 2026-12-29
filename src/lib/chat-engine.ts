@@ -19,6 +19,8 @@ import {
 } from "./utils.js";
 import { filesToAttachments, serializeUserContent } from "./attachments.js";
 import {
+  adoptSharedConversations,
+  deleteConversation as deletePersistedConversation,
   listConversations as listPersistedConversations,
   loadConversation,
   saveConversation,
@@ -41,6 +43,8 @@ export class ChatEngine {
   private listeners = new Set<() => void>();
   private conversations = new Map<string, ConversationState>();
   private activeId: string;
+  /** The last `persistKey` in use, kept while persistence is off. */
+  private historyKey: string | undefined;
 
   constructor(config: ChatConfig, initialConversationId?: string) {
     this.config = config;
@@ -49,7 +53,9 @@ export class ChatEngine {
     if (this.config.persistKey) {
       // Restore active conversation if it was persisted with the same key prefix.
       // For now: restore the active id if it exists.
-      const persisted = loadConversation(this.activeId);
+      this.historyKey = this.config.persistKey;
+      adoptSharedConversations(this.config.persistKey);
+      const persisted = loadConversation(this.activeId, this.config.persistKey);
       if (persisted) {
         this.conversations.set(this.activeId, {
           id: this.activeId,
@@ -75,6 +81,18 @@ export class ChatEngine {
     const partial =
       typeof arg === "function" ? arg(this.config) : arg;
     this.config = { ...this.config, ...partial };
+    const { persistKey } = this.config;
+    if (persistKey && persistKey !== this.historyKey) {
+      adoptSharedConversations(persistKey);
+      // Another key is another history, for example that of another user.
+      if (this.historyKey) {
+        this.provider.abort();
+        this.conversations.clear();
+        this.activeId = uid("conv");
+        this.conversations.set(this.activeId, { id: this.activeId, messages: [] });
+      }
+      this.historyKey = persistKey;
+    }
     if (partial.provider || partial.model) {
       this.provider = createProvider(this.config);
     }
@@ -97,7 +115,9 @@ export class ChatEngine {
     if (!this.conversations.has(id)) {
       // Hydrate from persistence when switching to a stored conversation
       // that isn't in memory yet; otherwise start a fresh empty one.
-      const persisted = this.config.persistKey ? loadConversation(id) : null;
+      const persisted = this.config.persistKey
+        ? loadConversation(id, this.config.persistKey)
+        : null;
       this.conversations.set(id, { id, messages: persisted?.messages ?? [] });
     }
     this.activeId = id;
@@ -125,7 +145,7 @@ export class ChatEngine {
       });
     }
     if (this.config.persistKey) {
-      for (const p of listPersistedConversations()) {
+      for (const p of listPersistedConversations(this.config.persistKey)) {
         const existing = metas.get(p.id);
         metas.set(p.id, {
           id: p.id,
@@ -184,18 +204,33 @@ export class ChatEngine {
     return () => this.listeners.delete(listener);
   }
 
+  private pendingEmit: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * For tokens: a provider can send many per frame, and rendering each one
+   * blocks the page. A timer, because hidden tabs get no animation frames.
+   */
+  private emitSoon(): void {
+    this.pendingEmit ??= setTimeout(() => this.emit(), 16);
+  }
+
   private emit(): void {
+    clearTimeout(this.pendingEmit);
+    this.pendingEmit = undefined;
     this.snapshotDirty = true;
     for (const l of this.listeners) l();
   }
 
-  private persist(): void {
+  private saveFailed = false;
+
+  /** A reply can end after the reader left its conversation, so callers say which one to save. */
+  private persist(conv = this.conversations.get(this.activeId)): void {
     if (!this.config.persistKey) return;
-    const conv = this.conversations.get(this.activeId);
-    if (!conv) return;
+    // Deleted or cleared in the meantime: saving would bring it back.
+    if (!conv || this.conversations.get(conv.id) !== conv) return;
     const first = conv.messages.find((m) => m.role === "user");
     const title = first ? truncate(first.content.replace(/[\n\r]+/g, " "), 60) : "";
-    saveConversation(
+    const saved = saveConversation(
       trimPersisted({
         id: conv.id,
         title,
@@ -203,7 +238,20 @@ export class ChatEngine {
         updatedAt: Date.now(),
         config: { model: this.config.model.id, temperature: this.config.temperature },
       }),
+      this.config.persistKey,
     );
+    // Once per problem, not on every message.
+    if (!saved && !this.saveFailed) {
+      this.config.onError?.(
+        {
+          code: "unknown",
+          message: "The conversation could not be saved: the browser's storage is full or blocked.",
+          retryable: false,
+        },
+        { conversationId: conv.id },
+      );
+    }
+    this.saveFailed = !saved;
   }
 
   /**
@@ -245,11 +293,12 @@ export class ChatEngine {
 
   public deleteConversation(id: string): void {
     this.conversations.delete(id);
+    if (this.config.persistKey) deletePersistedConversation(id, this.config.persistKey);
     if (this.activeId === id) {
-      this.activeId = this.conversations.keys().next().value ?? uid("conv");
-      this.conversations.set(this.activeId, { id: this.activeId, messages: [] });
+      const next = this.conversations.keys().next().value;
+      this.activeId = next ?? uid("conv");
+      if (!next) this.conversations.set(this.activeId, { id: this.activeId, messages: [] });
     }
-    this.persist();
     this.emit();
   }
 
@@ -386,7 +435,7 @@ export class ChatEngine {
             conv.messages.push(assistantMsg);
           }
           this.emit();
-          this.persist();
+          this.persist(conv);
           continue;
         }
 
@@ -401,16 +450,16 @@ export class ChatEngine {
         const ce = toChatError(err);
         assistantMsg.status = "error";
         assistantMsg.error = ce;
-        this.config.onError?.(ce, { conversationId: this.activeId });
+        this.config.onError?.(ce, { conversationId: conv.id });
         this.emit();
-        this.persist();
+        this.persist(conv);
         return;
       }
     }
 
-    this.config.onResponse?.(assistantMsg, { conversationId: this.activeId });
+    this.config.onResponse?.(assistantMsg, { conversationId: conv.id });
     this.emit();
-    this.persist();
+    this.persist(conv);
   }
 
   /**
@@ -469,7 +518,7 @@ export class ChatEngine {
           buffer += chunk.delta;
           assistantMsg.content = buffer;
         }
-        this.emit();
+        this.emitSoon();
       }
       if (chunk.toolCall) {
         const tc = collected.get(chunk.toolCall.id) ?? {
@@ -480,7 +529,6 @@ export class ChatEngine {
         if (chunk.toolCall.name) tc.name = chunk.toolCall.name;
         if (chunk.toolCall.arguments) tc.raw += chunk.toolCall.arguments;
         collected.set(chunk.toolCall.id, tc);
-        this.emit();
       }
     }
 
@@ -502,7 +550,7 @@ export class ChatEngine {
     };
     if (toolCalls.length > 0) publish();
     for (const [i, tc] of toolCalls.entries()) {
-      toolCalls[i] = { ...tc, ...(await this.runTool(tc)) };
+      toolCalls[i] = { ...tc, ...(await this.runTool(tc, conv.id)) };
       publish();
     }
 
@@ -511,6 +559,7 @@ export class ChatEngine {
 
   private async runTool(
     tc: ToolCallRecord,
+    conversationId: string,
   ): Promise<Pick<ToolCallRecord, "status" | "result" | "error">> {
     const handler = this.config.tools?.find((t) => t.name === tc.name)?.handler;
     if (!handler) {
@@ -519,7 +568,7 @@ export class ChatEngine {
       return { status: "complete", result: { ok: false, message } };
     }
     try {
-      const result = await handler(tc.arguments, { conversationId: this.activeId });
+      const result = await handler(tc.arguments, { conversationId });
       return { status: "complete", result };
     } catch (err) {
       const error = (err instanceof Error ? err.message : String(err)) || "Tool failed";

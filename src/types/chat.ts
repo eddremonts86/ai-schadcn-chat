@@ -3,7 +3,9 @@
 // still works in SSR, edge or test stubs.
 
 import type { ReactNode } from "react";
-import type { Components } from "react-markdown";
+import type { MarkdownComponents } from "@tanstack/markdown/react";
+
+export type { MarkdownComponents };
 import type { ChatLabels } from "../labels/en.js";
 
 export type Role = "system" | "user" | "assistant" | "tool";
@@ -217,7 +219,7 @@ export interface UiConfig {
    */
   enableRemoteImages?: boolean;
   /** Your own components for Markdown elements, e.g. `{ a: MyLink }`. Define it outside the component. */
-  markdownComponents?: Components;
+  markdownComponents?: MarkdownComponents;
   enableCodeHighlight?: boolean;
   enableCopyButtons?: boolean;
   enableMessageActions?: boolean;

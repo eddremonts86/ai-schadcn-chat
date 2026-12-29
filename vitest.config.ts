@@ -43,11 +43,5 @@ export default defineConfig({
       "**/*.e2e.test.tsx",
     ],
     css: false,
-    server: {
-      deps: {
-        // Make sure CJS-only deps used in tests are transformed by Vite.
-        inline: [/react-markdown/, /remark-gfm/],
-      },
-    },
   },
 });

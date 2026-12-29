@@ -1,6 +1,5 @@
 /**
- * Syntax highlighting for fenced code blocks, as a rehype plugin over
- * TanStack Highlight. It emits highlight.js class names (`hljs-keyword`, …),
+ * Syntax highlighting for fenced code blocks, over TanStack Highlight. It emits highlight.js class names (`hljs-keyword`, …),
  * so an app that already themes those keeps its colours.
  *
  * Blocks without a language stay plain: there is no language detection.
@@ -79,46 +78,10 @@ const CLASSES: Record<HighlightTokenClass, string> = {
   variable: "hljs-variable",
 };
 
-interface HastNode {
-  type: string;
-  tagName?: string;
-  value?: string;
-  properties?: Record<string, unknown>;
-  children?: HastNode[];
-}
-
-function textOf(node: HastNode): string {
-  return node.value ?? (node.children ?? []).map(textOf).join("");
-}
-
-/**
- * Marks every `pre > code` with `hljs`, which is how the renderer tells a block
- * from inline code, and splits it into tokens unless `highlight` is false.
- */
-export function rehypeCodeBlocks({ highlight }: { highlight: boolean }) {
-  return function transform(node: HastNode): void {
-    for (const child of node.children ?? []) {
-      if (node.tagName !== "pre" || child.tagName !== "code") {
-        transform(child);
-        continue;
-      }
-      const classes = [child.properties?.className ?? []].flat().map(String);
-      child.properties = { ...child.properties, className: ["hljs", ...classes] };
-      const lang = classes.find((c) => c.startsWith("language-"))?.slice(9);
-      if (!highlight || !lang) continue;
-      child.children = highlighter
-        .tokenize(textOf(child), { lang })
-        .tokens.map(({ className, value }) => {
-          const text: HastNode = { type: "text", value };
-          return className
-            ? {
-                type: "element",
-                tagName: "span",
-                properties: { className: [CLASSES[className]] },
-                children: [text],
-              }
-            : text;
-        });
-    }
-  };
+/** Splits code into its tokens, each with its class. Text without a class has none. */
+export function highlight(code: string, lang: string): { value: string; className?: string }[] {
+  return highlighter.tokenize(code, { lang }).tokens.map(({ className, value }) => ({
+    value,
+    className: className && CLASSES[className],
+  }));
 }

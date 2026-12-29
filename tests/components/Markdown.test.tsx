@@ -58,19 +58,28 @@ describe("Markdown", () => {
     expect(root.querySelector("details > summary")).toHaveTextContent("More");
   });
 
-  // Both plugin lists must apply the same schema.
   it.each([true, false])(
-    "renders only elements and attributes from the schema (highlight: %s)",
+    "shows other HTML as text and drops the attributes of formatting tags (highlight: %s)",
     (highlight) => {
       const root = renderMarkdown(
-        '<form><button>Label</button></form>\n\n<p>Text <strong style="color: red" data-custom="1">bold</strong></p>',
+        '<form><button>Label</button></form>\n\nText <strong style="color: red" data-custom="1">bold</strong>',
         highlight,
       );
       expect(root.querySelector("form, button")).toBeNull();
-      expect(root).toHaveTextContent("Label");
+      expect(root).toHaveTextContent("<button>Label</button>");
       const strong = root.querySelector("strong");
       expect(strong).toHaveTextContent("bold");
       expect(strong?.getAttributeNames()).toEqual([]);
     },
   );
+
+  it("keeps the elements of a reply while it grows, and with them the text selection", () => {
+    const { container, rerender } = render(<Markdown>{"First.\n\n- one"}</Markdown>);
+    const before = [...container.querySelectorAll("p, li")];
+    rerender(<Markdown>{"First.\n\n- one\n- two\n\nLast."}</Markdown>);
+    const after = [...container.querySelectorAll("p, li")];
+    expect(after).toHaveLength(4);
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+  });
 });

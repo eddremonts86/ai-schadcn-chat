@@ -74,10 +74,7 @@ export default defineConfig({
       "lucide-react",
       "lucide",
       "morphicons/react",
-      "react-markdown",
-      "remark-gfm",
-      "rehype-raw",
-      "rehype-sanitize",
+      "@tanstack/markdown/react",
     ],
   },
 });
