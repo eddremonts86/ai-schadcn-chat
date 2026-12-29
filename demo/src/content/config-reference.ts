@@ -789,7 +789,7 @@ ui: { labels: labelsEs, locale: "es" }`,
       type: "boolean",
       defaultValue: "true",
       required: false,
-      description: "Render assistant messages through react-markdown.",
+      description: "Render assistant messages as Markdown.",
       example: `ui: { enableMarkdown: false }`,
     },
     {
@@ -809,7 +809,7 @@ ui: { labels: labelsEs, locale: "es" }`,
       defaultValue: "undefined",
       required: false,
       description:
-        "Your own components for Markdown elements, merged over the defaults (react-markdown's Components type).",
+        "Your own components for Markdown elements, merged over the defaults (the MarkdownComponents type).",
       example: `const markdownComponents = { a: MyLink };
 
 ui: { markdownComponents }`,

@@ -1,11 +1,22 @@
 # Changelog
 
-This package follows [Semantic Versioning](https://semver.org). From 1.0.0, a change that can break an app only comes in a major version. The public API is what the package entry points export, the `ui` options in the README, the CSS files in `exports` and the `--chat-*` variables. Class names inside the components are not part of it.
+This package follows [Semantic Versioning](https://semver.org). From 1.0.0, a change that can break an app only comes in a major version, except for the ones listed in 2.1.0. The public API is what the package entry points export, the `ui` options in the README, the CSS files in `exports` and the `--chat-*` variables. Class names inside the components are not part of it.
 
-## 2.0.1
+## 2.1.0
+
+Replies are rendered with [TanStack Markdown](https://tanstack.com/markdown) instead of `react-markdown`. Apps that do not use `ui.markdownComponents` or the `Markdown` component have nothing to change, but some replies look different: see the [migration guide](./docs/migration-2.1.md).
+
+### Changed
+
+- `ChatPanel` with its dependencies weighs about 144 KB gzip instead of 243.
+- **Can break an app:** HTML in replies shows as text, except `<br>`, `<details>` and a few formatting tags. No HTML written by the model is inserted in the page.
+- **Can break an app:** `ui.markdownComponents` and the `components` of `Markdown` take the `MarkdownComponents` type, which the package exports. Your components no longer receive `node`.
+- **Can break an app:** headings underlined with `===` or `---` and code marked only by indentation are no longer recognised.
+- One dependency, `@tanstack/markdown`, replaces `react-markdown`, `remark-gfm`, `rehype-raw` and `rehype-sanitize`.
 
 ### Fixed
 
+- Bold text next to Chinese, Japanese or Korean characters.
 - The chat follows the reply after a saved conversation is opened, and opens it at its end. A reader who scrolls up during a reply stays there; sending a message takes them back to the end.
 - Deleting a conversation also removes it from the browser's storage. Deleting the open one no longer empties the next one.
 - A reply that ends after switching to another conversation is saved in its own.

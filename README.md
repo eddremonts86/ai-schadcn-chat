@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/@edd_remonts/ai-schadcn-chat.svg)](https://www.npmjs.com/package/@edd_remonts/ai-schadcn-chat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[Changelog](./CHANGELOG.md) · [Moving from 1.x to 2.0](./docs/migration-2.0.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
+[Changelog](./CHANGELOG.md) · [Moving from 2.0 to 2.1](./docs/migration-2.1.md) · [Moving from 1.x to 2.0](./docs/migration-2.0.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
 
 ## Demo
 
@@ -41,7 +41,7 @@ The demo ships as a static SPA. Two paths to get it to a host:
 - **Built on shadcn/ui + Base UI** — looks and feels like the rest of the shadcn ecosystem. Tailwind theming carries over.
 - **Tools / function calling** — register named tools with JSON-Schema parameters and async handlers; the engine dispatches calls and feeds results back to the model.
 - **Streaming, persistence, retries** — incremental SSE streaming, automatic retry with exponential back-off for 429/5xx, opt-in `localStorage` persistence keyed by `persistKey`.
-- **Markdown and code highlighting** — GFM tables, formatting HTML, syntax-highlighted code with one-click copy, all rendered through `react-markdown` + `remark-gfm` + `@tanstack/highlight` + `rehype-raw` + `rehype-sanitize`. HTML in replies is limited to the `rehype-sanitize` default schema.
+- **Markdown and code highlighting** — tables, task lists, footnotes and syntax-highlighted code with one-click copy, rendered with [TanStack Markdown](https://tanstack.com/markdown) and [TanStack Highlight](https://tanstack.com/highlight). HTML in replies is shown as text, except for a few formatting tags.
 
 ## Install
 
@@ -196,7 +196,7 @@ Every key is optional; sensible defaults ship.
 | `enableVoiceInput`           | `boolean`                             | `false`              |
 | `enableMarkdown`             | `boolean`                             | `true`               |
 | `enableRemoteImages`         | `boolean`                             | `true`               |
-| `markdownComponents`         | `Components` from `react-markdown`    | —                    |
+| `markdownComponents`         | `MarkdownComponents`                  | —                    |
 | `enableCodeHighlight`        | `boolean`                             | `true`               |
 | `enableCopyButtons`          | `boolean`                             | `true`               |
 | `enableMessageActions`       | `boolean`                             | `true`               |
@@ -357,10 +357,12 @@ import { ChatProvider, ChatComposer, MessageList, TooltipProvider } from "@edd_r
 
 ## Custom Markdown components
 
-`ui.markdownComponents` replaces the component of any Markdown element. It takes `react-markdown`'s `Components` type and keeps the defaults for the rest:
+`ui.markdownComponents` replaces the component of any Markdown element. It keeps the defaults for the rest:
 
 ```tsx
-const markdownComponents = {
+import type { MarkdownComponents } from "@edd_remonts/ai-schadcn-chat";
+
+const markdownComponents: MarkdownComponents = {
   a: ({ href, children }) => <MyLink to={href}>{children}</MyLink>,
 };
 
@@ -368,6 +370,14 @@ const markdownComponents = {
 ```
 
 The standalone `<Markdown />` component takes the same object as `components`.
+
+### What replies can contain
+
+Tables, task lists, strikethrough, footnotes, nested lists, fenced code and links, also without brackets.
+
+From HTML, `<br>`, `<details>` with `<summary>`, and `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<ins>`, `<mark>`, `<small>`, `<q>`, `<kbd>`, `<samp>`, `<var>`, `<sub>` and `<sup>`, all without their attributes. Any other tag shows as the text that it is.
+
+Two forms of Markdown are not supported: headings underlined with `===` or `---` (use `#`) and code marked only by indentation (use a fence).
 
 ### Images in replies
 

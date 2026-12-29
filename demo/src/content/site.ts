@@ -109,7 +109,7 @@ export const FEATURES: FeatureItem[] = [
     icon: "code",
     title: "Markdown and code highlighting",
     description:
-      "GFM tables, formatting HTML, and syntax-highlighted code with one-click copy — all through react-markdown + remark-gfm + TanStack Highlight + rehype-raw + rehype-sanitize.",
+      "Tables, task lists, and syntax-highlighted code with one-click copy — through TanStack Markdown and TanStack Highlight. HTML in replies is shown as text, except for a few formatting tags.",
   },
 ];
 

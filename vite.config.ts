@@ -34,11 +34,9 @@ export default defineConfig({
         "class-variance-authority",
         "clsx",
         "tailwind-merge",
-        "react-markdown",
-        "remark-gfm",
         /^@tanstack\/highlight\//,
-        "rehype-raw",
-        "rehype-sanitize",
+        // @tanstack/markdown is bundled: it only exports ES modules, which the
+        // CommonJS build cannot require.
       ],
       output: {
         exports: "named",
