@@ -3,12 +3,11 @@
  * Markdown with syntax-highlighted code blocks (copy + language label),
  * tables, links, and lists.
  *
- * Pipeline: react-markdown + remark-gfm (tables/strikethrough/autolinks) +
- * rehype-raw (inline HTML) + rehype-sanitize (allowed elements/attributes) +
- * rehypeCodeBlocks (highlight.js token classes, themed by the app). The order
- * matters: sanitize must follow raw, and highlighting must follow sanitize so
- * its token classes are kept. The renderer is memoized, and parsing is deferred
- * so a very long reply does not block typing or scrolling while it streams.
+ * TanStack Markdown parses the text and our extensions add what replies need on
+ * top. HTML is text unless an extension recognises the tag, so nothing the
+ * model writes reaches the page as HTML. The renderer is memoized, and parsing
+ * is deferred so a very long reply does not block typing or scrolling while it
+ * streams.
  *
  * Styling: when `typeset` is set, the container gets `typeset` + the chosen
  * preset class + CSS variables for any rhythm overrides. When omitted or
@@ -18,16 +17,39 @@
  */
 import { Check, Copy } from "lucide-react";
 import { memo, useDeferredValue, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import remarkGfm from "remark-gfm";
+import { autolinksExtension } from "@tanstack/markdown/extensions/autolinks";
+import { streamingMarkdownExtension } from "@tanstack/markdown/extensions/streaming";
+import { Markdown as TanStackMarkdown } from "@tanstack/markdown/react";
 import { Button } from "../ui/button.js";
 import { useLabels } from "../../hooks/useLabels.js";
-import { rehypeCodeBlocks } from "../../lib/highlight.js";
-import { rehypeRemoteImagesToLinks } from "../../lib/remote-images.js";
+import { highlight } from "../../lib/highlight.js";
+import {
+  bareLinks,
+  characterReferences,
+  htmlDetails,
+  htmlTags,
+  markHardBreaks,
+  remoteImagesAsLinks,
+} from "../../lib/markdown-extensions.js";
 import { cn } from "../../lib/utils.js";
-import type { TypesetConfig } from "../../types/chat.js";
+import type { MarkdownComponents, TypesetConfig } from "../../types/chat.js";
+
+const EXTENSIONS = [
+  htmlDetails,
+  htmlTags,
+  characterReferences,
+  autolinksExtension(),
+  bareLinks,
+  streamingMarkdownExtension(),
+];
+const EXTENSIONS_WITHOUT_REMOTE_IMAGES = [...EXTENSIONS, remoteImagesAsLinks];
+
+/** After the parser has checked the address: `?a=1&amp;b=2` is a common way to write it. */
+const decodeAmpersands = (_url: string, _kind: string, checked: string) =>
+  checked.replaceAll("&amp;", "&");
+
+/** What TanStack Markdown calls a block that names no language. */
+const NO_LANGUAGE = "plaintext";
 
 function CopyButton({ getText }: { getText: () => string }) {
   const l = useLabels();
@@ -106,7 +128,7 @@ export interface MarkdownProps {
    */
   enableRemoteImages?: boolean;
   /** Your own components, merged over the defaults. Wired from `config.ui.markdownComponents`. */
-  components?: Components;
+  components?: MarkdownComponents;
 }
 
 /**
@@ -146,10 +168,11 @@ export const Markdown = memo(function Markdown({
 }: MarkdownProps) {
   const containerClass = typesetClassName(typeset);
   const containerStyle = typesetInlineStyle(typeset);
-  const source = useDeferredValue(children);
+  const deferred = useDeferredValue(children);
+  const source = useMemo(() => markHardBreaks(deferred), [deferred]);
   // Kept between tokens: with new functions React would build the whole reply
   // again each time, which loses the reader's text selection.
-  const elements = useMemo<Components>(
+  const elements = useMemo<MarkdownComponents>(
     () => ({
       p: ({ children }) => <p className="my-2.5">{children}</p>,
       a: ({ children, href }) => (
@@ -221,8 +244,8 @@ export const Markdown = memo(function Markdown({
         </td>
       ),
       code: ({ className: cls, children, ...props }) => {
-        const isBlock = /\bhljs\b/.test(cls ?? "");
-        if (!isBlock) {
+        const lang = /^language-(.+)$/.exec(cls ?? "")?.[1];
+        if (!lang) {
           return (
             <code
               className="rounded-md border border-border/70 bg-muted/70 px-1.5 py-0.5 font-mono text-[0.85em] text-foreground"
@@ -233,8 +256,12 @@ export const Markdown = memo(function Markdown({
           );
         }
         return (
-          <code className={cls} {...props}>
-            {children}
+          <code className={cn("hljs", cls)} {...props}>
+            {enableCodeHighlight && lang !== NO_LANGUAGE
+              ? highlight(nodeToText(children), lang).map(({ value, className }, index) =>
+                  className ? <span key={index} className={className}>{value}</span> : value,
+                )
+              : children}
           </code>
         );
       },
@@ -258,31 +285,28 @@ export const Markdown = memo(function Markdown({
       },
       ...components,
     }),
-    [components, enableCopyButtons],
+    [components, enableCodeHighlight, enableCopyButtons],
   );
   return (
     <div
       className={cn(containerClass, className)}
       style={containerStyle}
     >
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[
-          rehypeRaw,
-          rehypeSanitize,
-          ...(enableRemoteImages ? [] : [rehypeRemoteImagesToLinks]),
-          [rehypeCodeBlocks, { highlight: enableCodeHighlight }],
-        ]}
+      <TanStackMarkdown
+        extensions={enableRemoteImages ? EXTENSIONS : EXTENSIONS_WITHOUT_REMOTE_IMAGES}
+        frontmatter={false}
+        headingIds={false}
+        urlTransform={decodeAmpersands}
         components={elements}
       >
         {source}
-      </ReactMarkdown>
+      </TanStackMarkdown>
     </div>
   );
 });
 
 function extractLang(children: ReactNode): string {
-  // <pre><code class="hljs language-ts">…
+  // <pre><code class="language-ts">…
   const child = Array.isArray(children) ? children[0] : children;
   const cls =
     (child &&
@@ -291,5 +315,5 @@ function extractLang(children: ReactNode): string {
       (child as { props?: { className?: string } }).props?.className) ||
     "";
   const m = /language-([\w-]+)/.exec(cls);
-  return m ? m[1] : "";
+  return m && m[1] !== NO_LANGUAGE ? m[1] : "";
 }

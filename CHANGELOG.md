@@ -2,6 +2,22 @@
 
 This package follows [Semantic Versioning](https://semver.org). From 1.0.0, a change that can break an app only comes in a major version. The public API is what the package entry points export, the `ui` options in the README, the CSS files in `exports` and the `--chat-*` variables. Class names inside the components are not part of it.
 
+## 3.0.0
+
+Replies are rendered with [TanStack Markdown](https://tanstack.com/markdown) instead of `react-markdown`. Apps that do not use `ui.markdownComponents` or the `Markdown` component have nothing to change. Read the [migration guide](./docs/migration-3.0.md) for what looks different.
+
+### Changed
+
+- `ChatPanel` with its dependencies weighs about 144 KB gzip instead of 243.
+- **Breaking:** HTML in replies shows as text, except `<br>`, `<details>` and a few formatting tags. No HTML written by the model is inserted in the page.
+- **Breaking:** `ui.markdownComponents` and the `components` of `Markdown` take the `MarkdownComponents` type, which the package exports. Your components no longer receive `node`.
+- **Breaking:** headings underlined with `===` or `---` and code marked only by indentation are no longer recognised.
+- One dependency, `@tanstack/markdown`, replaces `react-markdown`, `remark-gfm`, `rehype-raw` and `rehype-sanitize`.
+
+### Fixed
+
+- Bold text next to Chinese, Japanese or Korean characters.
+
 ## 2.0.1
 
 ### Fixed

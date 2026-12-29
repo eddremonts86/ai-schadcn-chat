@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 import { resolve } from "node:path";
 import { build } from "vite";
 
-const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 245);
+const LIMIT_KB = Number(process.env.SIZE_LIMIT_KB ?? 150);
 const dist = resolve(import.meta.dirname, "../dist/index.js");
 const entry = "virtual:size-entry";
 

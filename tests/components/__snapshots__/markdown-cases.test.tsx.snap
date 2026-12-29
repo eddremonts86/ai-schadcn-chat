@@ -1,0 +1,63 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renders what models write 1`] = `
+"
+headings: <h1>A</h1><h2>B</h2><h3>C</h3>
+underlined heading (not supported): <p>Title⏎===</p><p>Other</p><hr>
+line break with two spaces: <p>one<br>two</p>
+line break with a backslash: <p>one<br>two</p>
+line break in a list: <ul><li>one<br>two</li><li>three</li></ul>
+line break in a quote: <blockquote><p>one<br>two</p></blockquote>
+two spaces after a heading: <h1>T</h1><p>text</p>
+two spaces in code: <div><div><span>code</span></div><pre><code>one  ⏎two</code></pre></div><p>out<br>side</p>
+soft line break: <p>one⏎two</p>
+bare links: <p>See <a href="https://example.com/a?b=1" target="_blank" rel="noreferrer noopener">https://example.com/a?b=1</a>, <a href="http://www.example.com" target="_blank" rel="noreferrer noopener">www.example.com</a> and <a href="mailto:me@example.com" target="_blank" rel="noreferrer noopener">me@example.com</a>.</p>
+bare links in emphasis: <p><strong><a href="https://a.com/x" target="_blank" rel="noreferrer noopener">https://a.com/x</a></strong> and (<a href="https://a.com/y" target="_blank" rel="noreferrer noopener">https://a.com/y</a>).</p>
+address inside a link or code: <p><a href="https://b.com" target="_blank" rel="noreferrer noopener">www.a.com</a> <code>me@a.com</code></p>
+link in angle brackets: <p><a href="https://example.com" target="_blank" rel="noreferrer noopener">https://example.com</a></p>
+reference link: <p><a href="https://example.com" target="_blank" rel="noreferrer noopener">doc</a></p>
+link with parentheses: <p><a href="https://en.wikipedia.org/wiki/A_(b)" target="_blank" rel="noreferrer noopener">w</a></p>
+link with an escaped ampersand: <p><a href="https://a.com/?b=1&amp;c=2" target="_blank" rel="noreferrer noopener">a</a></p>
+links that run code: <p>x y z</p>
+mailto: <p><a href="mailto:a@b.co" target="_blank" rel="noreferrer noopener">m</a></p>
+image: <p><img alt="alt" loading="lazy" src="https://example.com/a.png"></p>
+table: <div><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td><strong>1</strong></td><td><code>x</code></td></tr><tr><td>2</td><td>3</td></tr></tbody></table></div>
+table with line break: <div><table><thead><tr><th>a</th></tr></thead><tbody><tr><td>one<br>two</td></tr></tbody></table></div>
+task list: <ul><li><input disabled="" readonly="" type="checkbox" checked=""> done</li><li><input disabled="" readonly="" type="checkbox"> to do</li></ul>
+nested list: <ol><li><p>one</p><ul><li>a<ul><li>b</li></ul></li></ul></li><li><p>two</p><p>paragraph</p></li><li><p>three</p></li></ol>
+nested list, four spaces: <ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>
+list right after text: <p>Text:</p><ul><li>one</li><li>two</li></ul>
+list that starts at 3: <ol><li>three</li><li>four</li></ol>
+list with blank lines: <ul><li><p>a</p></li><li><p>b</p></li></ul>
+strikethrough: <p><del>no</del> and <del>one</del></p>
+footnote: <p>Hello<sup><a href="#user-content-fn-1" target="_blank" rel="noreferrer noopener">1</a></sup></p><section data-footnotes=""><h2>Footnotes</h2><ol><li><p>note <a href="#user-content-fnref-1" target="_blank" rel="noreferrer noopener">↩</a></p></li></ol></section>
+emphasis: <p><strong>bold</strong>, <em>italic</em>, <em><strong>both</strong></em>, <strong>bold</strong>, <em>italic</em>, snake_case_name</p>
+emphasis next to Chinese: <p><strong>重要：</strong>内容</p>
+escapes: <p>*no* 3 * 4 * 5</p>
+code span: <p><code>a\`b</code> and <code>&lt;div&gt;</code></p>
+code block: <div><div><span>python</span></div><pre><code>print(<span>'hi'</span>)</code></pre></div>
+code block without language: <div><div><span>code</span></div><pre><code>plain</code></pre></div>
+code block with tildes: <div><div><span>js</span></div><pre><code><span>let</span> a=<span>1</span></code></pre></div>
+code block in a list: <ol><li><p>step</p><div><div><span>bash</span></div><pre><code><span>npm</span> i</code></pre></div></li><li><p>next</p></li></ol>
+code block in a quote: <blockquote><div><div><span>js</span></div><pre><code>a  ⏎b</code></pre></div></blockquote>
+code block still arriving: <p>Look:</p><div><div><span>js</span></div><pre><code><span>const</span> a = <span>1</span></code></pre></div>
+indented code (not supported): <p>text</p><p>code</p><p>end</p>
+quote: <blockquote><p>quote</p><ul><li>list</li></ul><blockquote><p>double</p></blockquote></blockquote>
+alert: <blockquote><p>[!NOTE]⏎careful</p></blockquote>
+rule: <p>a</p><hr><p>b</p>
+math: <p>$a_1 + b_1$ and $$x^2$$</p>
+character references: <p>© &amp; &lt;b&gt; → € €</p>
+text that looks like a reference: <p>AT&amp;T &amp;unknown; R&amp;D;</p>
+character reference in code: <p><code>&amp;copy;</code></p><div><div><span>code</span></div><pre><code>&amp;lt;</code></pre></div>
+br: <p>one<br>two<br>three</p>
+kbd: <p>Press <kbd>Ctrl</kbd>+<kbd>C</kbd></p>
+sub and sup: <p>H<sub>2</sub>O and x<sup>2</sup></p>
+formatting tags inside each other: <p><b>one <i>two</i></b> <strong>three</strong></p>
+formatting tag that never closes: <p>a &lt;b&gt;open and <kbd>K</kbd></p>
+comment: <p>before  after</p>
+details: <details><summary>More</summary><div><p>Text <strong>inside</strong></p></div></details><p>end</p>
+details on one line: <details open=""><summary>A</summary><div><p>B</p></div></details><p>end</p>
+details still arriving: <details><summary>More info</summary><div><ul><li>a</li><li>b</li></ul></div></details>
+other HTML: <p>&lt;script&gt;alert(1)&lt;/script&gt; &lt;img src=x onerror=alert(1)&gt; &lt;div style="color:red"&gt;a&lt;/div&gt;</p>
+"
+`;

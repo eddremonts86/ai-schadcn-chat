@@ -106,25 +106,23 @@ it("turns remote images into links when they are off", () => {
     "![](//other.test/b.png)",
     "![own](/local.png)",
     "[![badge](https://other.test/c.png)](https://other.test/page)",
-    '<picture><source srcset="https://other.test/d.png"><img src="https://other.test/d.png" alt="photo"></picture>',
+    '<img src="/html.png">',
   ].join("\n\n");
   const { container, rerender } = render(<Markdown enableRemoteImages={false}>{source}</Markdown>);
   const urls = (selector: string, attribute: string) =>
     [...container.querySelectorAll(selector)].map((el) => el.getAttribute(attribute));
 
   expect(urls("img", "src")).toEqual(["/local.png"]);
-  expect(container.querySelector("source")).toBeNull();
   expect(urls("a", "href")).toEqual([
     "https://other.test/a.png",
     "//other.test/b.png",
     "https://other.test/page",
-    "https://other.test/d.png",
   ]);
   expect(container).toHaveTextContent("chart");
   expect(container.querySelector("a a")).toBeNull();
 
   rerender(<Markdown>{source}</Markdown>);
-  expect(container.querySelectorAll("img")).toHaveLength(5);
+  expect(container.querySelectorAll("img")).toHaveLength(4);
 });
 
 it("applies the appearance options to the panel only", () => {
