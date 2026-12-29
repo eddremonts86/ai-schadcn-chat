@@ -293,6 +293,7 @@ function shallowEqual(a: ChatConfig, b: ChatConfig): boolean {
   if (a.provider.credentials.apiKey !== b.provider.credentials.apiKey) return false;
   if (a.systemPrompt !== b.systemPrompt) return false;
   if (a.temperature !== b.temperature) return false;
+  if (a.persistKey !== b.persistKey) return false;
   return true;
 }
 
