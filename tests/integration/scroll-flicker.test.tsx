@@ -167,80 +167,42 @@ describe("MessageScroller — scroll-flicker regression", () => {
     }
   });
 
-  it("preserves scroll position when prepending content (user at top)", { skipIf: typeof document === "undefined" }, async () => {
-    // This test requires real layout (scrollTop must be a writable
-    // property that reflects visible position). jsdom's scrollTop is
-    // a read-only getter that always returns 0, so we cannot drive
-    // the preserve-position behavior in unit tests. The browser
-    // smoke test in the spec covers this scenario.
-    //
-    // The contract that the production code enforces is:
-    //   1. lastTopEdgeRef captures { scrollTop, scrollHeight } on every
-    //      scroll event.
-    //   2. On children change, if the captured scrollTop <= 8, the
-    //      component reads the new scrollHeight, computes the delta,
-    //      and sets scrollTop = captured + delta.
-    //
-    // We assert the implementation contract directly by mocking
-    // scrollHeight and patching the viewport's scrollTop setter so
-    // it records the assignment, then re-running the rAF logic by
-    // hand. This is uglier than driving through React + jsdom but
-    // it is the only path that doesn't depend on layout.
-    const content = document.createElement("div");
-    const viewport = document.createElement("div");
-    let recordedScrollTop: number | null = null;
-    Object.defineProperty(viewport, "scrollTop", {
-      configurable: true,
-      get: () => 0,
-      set: (v: number) => {
-        recordedScrollTop = v;
-      },
-    });
-    let scrollHeight = 1000;
-    Object.defineProperty(content, "scrollHeight", {
-      configurable: true,
-      get: () => scrollHeight,
-    });
-
-    // Simulate the user's scrollTop = 0 sample (the actual code reads
-    // this in the Content's useLayoutEffect sample listener).
-    let lastTopEdge: { scrollTop: number; scrollHeight: number } | null = {
-      scrollTop: 0,
-      scrollHeight: 1000,
-    };
-    // The "children change" handler in the production code reads
-    // lastTopEdge, then on the next rAF reads the new scrollHeight
-    // and assigns scrollTop = lastTopEdge.scrollTop + delta. We
-    // mimic that path here.
-    const onPrepend = () => {
-      if (!lastTopEdge) return;
-      const prev = lastTopEdge;
-      const newHeight = scrollHeight;
-      const delta = newHeight - prev.scrollHeight;
-      if (delta <= 0) return;
-      if (prev.scrollTop > 8) return;
-      requestAnimationFrame(() => {
-        const finalHeight = scrollHeight;
-        const finalDelta = finalHeight - prev.scrollHeight;
-        if (finalDelta > 0) {
-          viewport.scrollTop = prev.scrollTop + finalDelta;
-        }
+  it("keeps the reader's place at the top when older messages are added above", async () => {
+    // jsdom has no layout, so every item gets 100px and its position from its order.
+    const offsetTop = vi
+      .spyOn(HTMLElement.prototype, "offsetTop", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return 100 * [...(this.parentElement?.children ?? [])].indexOf(this);
       });
-    };
+    const transcript = (ids: string[]) => (
+      <MessageScrollerProvider autoScroll defaultScrollPosition="start">
+        <MessageScroller>
+          <MessageScrollerViewport>
+            <MessageScrollerContent>
+              {ids.map((id) => (
+                <MessageScrollerItem key={id} id={id}>
+                  {id}
+                </MessageScrollerItem>
+              ))}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+        </MessageScroller>
+      </MessageScrollerProvider>
+    );
+    try {
+      const { rerender } = render(transcript(["m3", "m4"]));
+      const viewport = getViewport()!;
+      expect(viewport.scrollTop).toBe(0);
+      rerender(transcript(["m1", "m2", "m3", "m4"]));
+      expect(viewport.scrollTop).toBe(200);
 
-    // First scroll the user to the top.
-    viewport.scrollTop = 0;
-    expect(recordedScrollTop).toBe(0);
-
-    // Now grow the content (prepend 5 items).
-    scrollHeight = 1500;
-    onPrepend();
-    // Wait for the rAF.
-    await new Promise((r) => requestAnimationFrame(r));
-
-    // The contract: the top item stays in place. We achieve that by
-    // bumping scrollTop by the height delta.
-    expect(recordedScrollTop).toBe(500);
+      // Added below, there is nothing to make up for.
+      viewport.scrollTop = 0;
+      rerender(transcript(["m1", "m2", "m3", "m4", "m5"]));
+      expect(viewport.scrollTop).toBe(0);
+    } finally {
+      offsetTop.mockRestore();
+    }
   });
 
   it("does NOT preserve scroll position when the user is mid-scroll", async () => {

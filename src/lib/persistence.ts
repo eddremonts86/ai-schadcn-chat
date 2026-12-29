@@ -1,12 +1,26 @@
 import type { ChatMessage } from "../types/chat.js";
 
-const STORAGE_PREFIX = "ai-schadcn-chat:conversation:";
+/** Up to 2.0.0 every chat stored its conversations here, whatever its `persistKey`. */
+const SHARED_KEY = "ai-schadcn-chat";
+
+const prefixFor = (persistKey: string) => `${persistKey}:conversation:`;
+
+/** Every key of `localStorage` that starts with `prefix`. */
+function keysWith(prefix: string): string[] {
+  const storage = window.localStorage;
+  return Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? "").filter((key) =>
+    key.startsWith(prefix),
+  );
+}
 
 /**
  * Per-conversation persistence using `localStorage` by default.
  * The package intentionally avoids a hard dep on Indexeddb — the
  * persisted payload is small (messages + metadata) and localStorage
  * is available in every React 18/19 environment we target.
+ *
+ * Each `persistKey` has its own conversations. Without one, these functions use
+ * the place that all chats shared up to 2.0.0.
  *
  * For SSR safety, all reads/writes are guarded behind a typeof window check.
  */
@@ -18,10 +32,13 @@ export interface PersistedConversation {
   config?: { model?: string; temperature?: number };
 }
 
-export function loadConversation(id: string): PersistedConversation | null {
+export function loadConversation(
+  id: string,
+  persistKey = SHARED_KEY,
+): PersistedConversation | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_PREFIX + id);
+    const raw = window.localStorage.getItem(prefixFor(persistKey) + id);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PersistedConversation;
     if (!parsed?.messages) return null;
@@ -31,8 +48,12 @@ export function loadConversation(id: string): PersistedConversation | null {
   }
 }
 
-export function saveConversation(conv: PersistedConversation): void {
-  if (typeof window === "undefined") return;
+/** Returns false when the browser refused to save, for example because its storage is full. */
+export function saveConversation(
+  conv: PersistedConversation,
+  persistKey = SHARED_KEY,
+): boolean {
+  if (typeof window === "undefined") return true;
   try {
     // Strip tool-call `result` payloads that may contain Functions or DOM nodes —
     // they're not JSON-serializable and would crash the save.
@@ -44,20 +65,20 @@ export function saveConversation(conv: PersistedConversation): void {
       })),
     }));
     window.localStorage.setItem(
-      STORAGE_PREFIX + conv.id,
+      prefixFor(persistKey) + conv.id,
       JSON.stringify({ ...conv, messages: safeMessages }),
     );
+    return true;
   } catch {
-    // quota / privacy mode — silently skip; the chat still works in memory.
+    // quota / privacy mode — the chat still works in memory.
+    return false;
   }
 }
 
-export function listConversations(): PersistedConversation[] {
+export function listConversations(persistKey = SHARED_KEY): PersistedConversation[] {
   if (typeof window === "undefined") return [];
   const out: PersistedConversation[] = [];
-  for (let i = 0; i < window.localStorage.length; i++) {
-    const key = window.localStorage.key(i);
-    if (!key || !key.startsWith(STORAGE_PREFIX)) continue;
+  for (const key of keysWith(prefixFor(persistKey))) {
     try {
       const raw = window.localStorage.getItem(key);
       if (!raw) continue;
@@ -70,26 +91,48 @@ export function listConversations(): PersistedConversation[] {
   return out.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export function deleteConversation(id: string): void {
+export function deleteConversation(id: string, persistKey = SHARED_KEY): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(STORAGE_PREFIX + id);
+    window.localStorage.removeItem(prefixFor(persistKey) + id);
   } catch {
     // ignore
   }
 }
 
-export function clearAllConversations(): void {
+export function clearAllConversations(persistKey = SHARED_KEY): void {
   if (typeof window === "undefined") return;
   try {
-    const toRemove: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (key && key.startsWith(STORAGE_PREFIX)) toRemove.push(key);
-    }
-    toRemove.forEach((k) => window.localStorage.removeItem(k));
+    for (const key of keysWith(prefixFor(persistKey))) window.localStorage.removeItem(key);
   } catch {
     // ignore
+  }
+}
+
+/**
+ * Moves the conversations saved up to 2.0.0 to `persistKey`. They do not say
+ * which chat they came from, so the first chat to load keeps them all.
+ */
+export function adoptSharedConversations(persistKey: string): void {
+  if (typeof window === "undefined" || persistKey === SHARED_KEY) return;
+  try {
+    const storage = window.localStorage;
+    const shared = prefixFor(SHARED_KEY);
+    for (const key of keysWith(shared)) {
+      const value = storage.getItem(key);
+      const target = prefixFor(persistKey) + key.slice(shared.length);
+      if (value === null) continue;
+      // Removed first: with the storage nearly full there is no room for both.
+      storage.removeItem(key);
+      try {
+        if (storage.getItem(target) === null) storage.setItem(target, value);
+      } catch (error) {
+        storage.setItem(key, value);
+        throw error;
+      }
+    }
+  } catch {
+    // No access or no room: what was not moved stays where it was.
   }
 }
 

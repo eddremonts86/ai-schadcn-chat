@@ -2,6 +2,23 @@
 
 This package follows [Semantic Versioning](https://semver.org). From 1.0.0, a change that can break an app only comes in a major version. The public API is what the package entry points export, the `ui` options in the README, the CSS files in `exports` and the `--chat-*` variables. Class names inside the components are not part of it.
 
+## 2.0.1
+
+### Fixed
+
+- The chat follows the reply after a saved conversation is opened, and opens it at its end. A reader who scrolls up during a reply stays there; sending a message takes them back to the end.
+- Deleting a conversation also removes it from the browser's storage. Deleting the open one no longer empties the next one.
+- A reply that ends after switching to another conversation is saved in its own.
+- Each `persistKey` keeps its own conversations, as documented. Until now all chats on a site shared them. The first chat that loads after the update takes the ones already saved.
+- Changing `persistKey` while the chat is open switches to the other history.
+- `onError` is called when a conversation cannot be saved, for example because the browser's storage is full.
+- Fast replies no longer block the page: tokens that arrive together are rendered together.
+- Text selected in a reply stays selected while the rest arrives.
+
+### Added
+
+- The functions in `lib` that read and write conversations take a `persistKey` as their last argument.
+
 ## 2.0.0
 
 The components are now built on [Base UI](https://base-ui.com) instead of Radix, like new shadcn/ui projects. Apps that only use `ChatPanel` and its config do not have to change anything. If you use the exported building blocks (`Button`, `Dialog`, `Select`, …), read the [migration guide](./docs/migration-2.0.md).

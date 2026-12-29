@@ -28,7 +28,7 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { useChat, useChatSettings } from "../../hooks/useChat.js";
 import { useLabels } from "../../hooks/useLabels.js";
 import type { ChatLabels } from "../../labels/en.js";
@@ -46,6 +46,7 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
+  useMessageScroller,
 } from "./MessageScroller.js";
 import { Marker, MarkerContent, MarkerIcon } from "./MessageMarker.js";
 import { AttachmentPreview } from "./AttachmentPreview.js";
@@ -86,7 +87,9 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
     : "";
 
   return (
+    // One per conversation: each opens at its end, wherever the last one was.
     <MessageScrollerProvider
+      key={chat.conversationId}
       autoScroll
       defaultScrollPosition="end"
       contentSignal={contentSignal}
@@ -118,9 +121,19 @@ export function MessageList({ className, contentClassName }: MessageListProps) {
           <span className="sr-only">{l.scrollToEnd}</span>
         </MessageScrollerButton>
       </MessageScroller>
-      <ReplyAnnouncer key={chat.conversationId} />
+      <ShowSentMessage id={[...messages].reverse().find((m) => m.role === "user")?.id} />
+      <ReplyAnnouncer />
     </MessageScrollerProvider>
   );
+}
+
+/** Sending a message takes the reader to it, also from further up in the chat. */
+function ShowSentMessage({ id }: { id: string | undefined }) {
+  const { scrollToEnd } = useMessageScroller();
+  useEffect(() => {
+    if (id) scrollToEnd({ behavior: "auto" });
+  }, [id, scrollToEnd]);
+  return null;
 }
 
 /**

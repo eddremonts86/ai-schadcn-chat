@@ -73,4 +73,14 @@ describe("Markdown", () => {
       expect(strong?.getAttributeNames()).toEqual([]);
     },
   );
+
+  it("keeps the elements of a reply while it grows, and with them the text selection", () => {
+    const { container, rerender } = render(<Markdown>{"First.\n\n- one"}</Markdown>);
+    const before = [...container.querySelectorAll("p, li")];
+    rerender(<Markdown>{"First.\n\n- one\n- two\n\nLast."}</Markdown>);
+    const after = [...container.querySelectorAll("p, li")];
+    expect(after).toHaveLength(4);
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+  });
 });

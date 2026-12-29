@@ -107,6 +107,9 @@ interface MessageScrollerState {
   autoScroll: boolean;
 }
 
+/** Distance from the bottom of what is visible to the bottom of the content. */
+const distanceToEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
+
 type Listener = () => void;
 
 class ScrollerStore {
@@ -141,6 +144,10 @@ const VisibilityContext = React.createContext<{
   scrollToEnd: (opts?: MessageScrollerScrollOptions) => void;
   scrollToStart: (opts?: MessageScrollerScrollOptions) => void;
   scrollToMessage: (id: string, opts?: MessageScrollerScrollOptions) => void;
+  /** Keeps the end in view if the reader is there. For when the content grows. */
+  follow: () => void;
+  /** Takes note of where the reader has scrolled to. */
+  trackReader: (viewport: HTMLElement) => void;
 } | null>(null);
 
 function useScrollerContext() {
@@ -204,14 +211,40 @@ export function MessageScrollerProvider(props: MessageScrollerProviderProps) {
     [],
   );
 
-  const scrollToEnd = React.useCallback(
-    (opts?: MessageScrollerScrollOptions) =>
-      scrollToIndex(messagesRef.current.length - 1, {
-        align: "end",
-        ...opts,
-      }),
-    [scrollToIndex],
+  // Whether the reader is at the end, and so wants to see new content. Kept
+  // here and not measured when content arrives: by then the end has moved.
+  const atEndRef = React.useRef(defaultScrollPosition === "end");
+  const lastScrollTopRef = React.useRef(0);
+
+  const scrollToEnd = React.useCallback((opts: MessageScrollerScrollOptions = {}) => {
+    const vp = stateStoreRef.current!.getState().viewportEl;
+    if (!vp) return;
+    atEndRef.current = true;
+    // The end of the content, not of the last item: there is padding below it.
+    if (typeof vp.scrollTo === "function") {
+      vp.scrollTo({ top: vp.scrollHeight, behavior: opts.behavior ?? "smooth" });
+    } else {
+      vp.scrollTop = vp.scrollHeight;
+    }
+  }, []);
+
+  const trackReader = React.useCallback(
+    (vp: HTMLElement) => {
+      const movedUp = vp.scrollTop < lastScrollTopRef.current;
+      lastScrollTopRef.current = vp.scrollTop;
+      if (distanceToEnd(vp) <= scrollEdgeThreshold) atEndRef.current = true;
+      // Only moving up leaves the end. Content that grows, or a smooth scroll
+      // on its way down, also puts distance in between.
+      else if (movedUp) atEndRef.current = false;
+    },
+    [scrollEdgeThreshold],
   );
+
+  const follow = React.useCallback(() => {
+    const vp = stateStoreRef.current!.getState().viewportEl;
+    if (!autoScroll || !vp || !atEndRef.current) return;
+    if (distanceToEnd(vp) > 0) scrollToEnd({ behavior: "auto" });
+  }, [autoScroll, scrollToEnd]);
 
   const scrollToStart = React.useCallback(
     (opts?: MessageScrollerScrollOptions) =>
@@ -249,35 +282,14 @@ export function MessageScrollerProvider(props: MessageScrollerProviderProps) {
     stateStoreRef.current!.setState({ autoScroll });
   }, [autoScroll]);
 
-  // Content-driven auto-scroll. When the parent signals that the
-  // last message's content changed (new token, edit, or a new
-  // message appended), and the user is currently at the bottom edge
-  // of the viewport, snap to the new bottom. The threshold is
-  // configurable via `scrollEdgeThreshold` (default 4px — "I was
-  // at the edge"); a wider threshold feels jumpy. Critically, this
-  // effect is content-driven (deps: `contentSignal`, `autoScroll`)
-  // and does NOT subscribe to the global state store, so other
-  // consumers' state changes cannot trigger scroll-to-bottom.
-  const scrollToEndRef = React.useRef(scrollToEnd);
+  // Follow the reply as `contentSignal` changes (new token, edit, or a new
+  // message), one frame later, when the new content has its layout. Content
+  // also grows without a signal, when an image loads or a long reply finishes
+  // rendering: `Content` observes its own size for that.
   React.useEffect(() => {
-    scrollToEndRef.current = scrollToEnd;
-  }, [scrollToEnd]);
-
-  React.useEffect(() => {
-    if (!autoScroll) return;
-    const store = stateStoreRef.current!;
-    // Use rAF so we read scrollHeight after the new content has
-    // been laid out. Without this, scrollHeight is from the
-    // previous render and we under-scroll.
-    const raf = requestAnimationFrame(() => {
-      const s = store.getState();
-      if (!s.viewportEl) return;
-      const distance = s.scrollHeight - s.scrollTop - s.viewportHeight;
-      if (distance > scrollEdgeThreshold) return;
-      scrollToEndRef.current({ behavior: "auto" });
-    });
+    const raf = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(raf);
-  }, [autoScroll, contentSignal, scrollEdgeThreshold, stateStoreRef]);
+  }, [contentSignal, follow]);
 
   const ctxValue = React.useMemo(
     () => ({
@@ -287,8 +299,10 @@ export function MessageScrollerProvider(props: MessageScrollerProviderProps) {
       scrollToEnd,
       scrollToStart,
       scrollToMessage,
+      follow,
+      trackReader,
     }),
-    [registerMessage, scrollToIndex, scrollToEnd, scrollToStart, scrollToMessage],
+    [registerMessage, scrollToIndex, scrollToEnd, scrollToStart, scrollToMessage, follow, trackReader],
   );
 
   return (
@@ -380,7 +394,7 @@ const Viewport = React.forwardRef<HTMLDivElement, MessageScrollerViewportProps>(
       },
       [ref],
     );
-    const { stateStore } = useScrollerContext();
+    const { stateStore, trackReader } = useScrollerContext();
 
     // Register viewport in store.
     React.useEffect(() => {
@@ -413,7 +427,11 @@ const Viewport = React.forwardRef<HTMLDivElement, MessageScrollerViewportProps>(
           viewportHeight: node.clientHeight,
         });
 
-      node.addEventListener("scroll", update, { passive: true });
+      const onScroll = () => {
+        trackReader(node);
+        update();
+      };
+      node.addEventListener("scroll", onScroll, { passive: true });
       const ro = new ResizeObserver(update);
       ro.observe(node);
 
@@ -421,10 +439,10 @@ const Viewport = React.forwardRef<HTMLDivElement, MessageScrollerViewportProps>(
       update();
 
       return () => {
-        node.removeEventListener("scroll", update);
+        node.removeEventListener("scroll", onScroll);
         ro.disconnect();
       };
-    }, [stateStore]);
+    }, [stateStore, trackReader]);
 
     return (
       <div
@@ -447,15 +465,8 @@ const Viewport = React.forwardRef<HTMLDivElement, MessageScrollerViewportProps>(
 const Content = React.forwardRef<HTMLDivElement, MessageScrollerContentProps>(
   function Content({ children, ...rest }, ref) {
     const internalRef = React.useRef<HTMLDivElement | null>(null);
-    const { stateStore } = useScrollerContext();
-    // The most recent scrollTop we saw while the user was at the
-    // top edge. When new content is prepended, we bump scrollTop by
-    // the height delta so the previously-first visible item stays in
-    // the same visual position.
-    const lastTopEdgeRef = React.useRef<{ scrollTop: number; scrollHeight: number } | null>(
-      null,
-    );
-    const previousChildrenRef = React.useRef<React.ReactNode>(children);
+    const { stateStore, follow } = useScrollerContext();
+    const firstChildRef = React.useRef<Element | null>(null);
 
     const setRefs = React.useCallback(
       (node: HTMLDivElement | null) => {
@@ -468,83 +479,38 @@ const Content = React.forwardRef<HTMLDivElement, MessageScrollerContentProps>(
       [ref],
     );
 
-    // When the children change (e.g. a prepend or a re-keyed swap),
-    // detect a height delta and bump scrollTop so the user keeps
-    // their reading position. This is the standard "infinite scroll"
-    // pattern: capture scrollTop + scrollHeight before, after the
-    // children have laid out, restore scrollTop + delta.
-    //
-    // We only preserve position when the user was near the top
-    // (within 8px). At the bottom we don't need preservation because
-    // the auto-scroll effect already handles that case; in the
-    // middle of the transcript we also skip — a mid-scroll prepend
-    // is a layout choice the consumer made deliberately, and
-    // preserving position there is more confusing than helpful.
+    // Older messages added above the first one push it down. The browser keeps
+    // the reader's place by itself, except at the very top, where they would
+    // end up looking at the oldest of the new messages.
+    React.useLayoutEffect(() => {
+      const node = internalRef.current;
+      const viewport = stateStore.getState().viewportEl;
+      const previous = firstChildRef.current;
+      const first = node?.firstElementChild ?? null;
+      firstChildRef.current = first;
+      if (!viewport || viewport.scrollTop > 8) return;
+      if (!(previous instanceof HTMLElement) || !(first instanceof HTMLElement)) return;
+      if (previous === first || !node!.contains(previous)) return;
+      viewport.scrollTop += previous.offsetTop - first.offsetTop;
+    }, [children, stateStore]);
+
+    // Runs at most once per frame, however many tokens arrive.
     React.useEffect(() => {
       const node = internalRef.current;
       if (!node) return;
-      const prev = lastTopEdgeRef.current;
-      const prevChildren = previousChildrenRef.current;
-      // Update the ref BEFORE measurement so a strict-mode
-      // double-invocation in dev doesn't apply the delta twice.
-      previousChildrenRef.current = children;
-      // Skip the very first render — lastTopEdgeRef is null and we
-      // have no baseline to compare against.
-      if (!prev || prevChildren === children) {
-        return;
-      }
-      const newHeight = node.scrollHeight;
-      const delta = newHeight - prev.scrollHeight;
-      if (delta <= 0) {
-        // Height shrank or stayed the same — nothing to do.
-        return;
-      }
-      // Only preserve when the user was at the top edge. A small
-      // tolerance (8px) covers the "I scrolled to the very top"
-      // case without false positives for users a few pixels off.
-      if (prev.scrollTop > 8) return;
-      // Defer to the next frame so the new content has actually
-      // laid out before we measure newHeight. Without rAF, scrollHeight
-      // reflects the stale content and the delta is 0.
-      const raf = requestAnimationFrame(() => {
-        if (!internalRef.current) return;
-        // Re-read after the frame to capture the actual final height.
-        const finalHeight = internalRef.current.scrollHeight;
-        const finalDelta = finalHeight - prev.scrollHeight;
-        if (finalDelta > 0) {
-          internalRef.current.scrollTop = prev.scrollTop + finalDelta;
-          // Tell the store so the viewport's height readers see the
-          // new value on the next render.
-          stateStore.setState({
-            scrollTop: prev.scrollTop + finalDelta,
-            scrollHeight: finalHeight,
-          });
-        }
+      const ro = new ResizeObserver(() => {
+        follow();
+        const viewport = stateStore.getState().viewportEl;
+        if (!viewport) return;
+        stateStore.setState({
+          scrollHeight: viewport.scrollHeight,
+          scrollTop: viewport.scrollTop,
+          viewportHeight: viewport.clientHeight,
+        });
       });
-      return () => cancelAnimationFrame(raf);
-    }, [children, stateStore]);
-
-    // Track the most recent top-edge sample. We update on scroll
-    // (via a passive listener) and on the initial mount, but only
-    // capture the sample when the user is near the top. The next
-    // prepend effect then uses the last sample to restore.
-    React.useLayoutEffect(() => {
-      const node = internalRef.current;
-      if (!node) return;
-      const sample = () => {
-        lastTopEdgeRef.current = {
-          scrollTop: node.scrollTop,
-          scrollHeight: node.scrollHeight,
-        };
-      };
-      // Initial sample once layout is done.
-      const raf = requestAnimationFrame(sample);
-      node.addEventListener("scroll", sample, { passive: true });
-      return () => {
-        cancelAnimationFrame(raf);
-        node.removeEventListener("scroll", sample);
-      };
-    }, []);
+      ro.observe(node);
+      return () => ro.disconnect();
+    }, [follow, stateStore]);
 
     return (
       <div ref={setRefs} {...rest}>
