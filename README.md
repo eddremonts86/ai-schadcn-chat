@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/@edd_remonts/ai-schadcn-chat.svg)](https://www.npmjs.com/package/@edd_remonts/ai-schadcn-chat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[Changelog](./CHANGELOG.md) · [Moving from 1.x to 2.0](./docs/migration-2.0.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
+[Changelog](./CHANGELOG.md) · [Moving from 2.0 to 2.1](./docs/migration-2.1.md) · [Moving from 1.x to 2.0](./docs/migration-2.0.md) · [Moving from 0.3.x to 1.0](./docs/migration-1.0.md)
 
 ## Demo
 

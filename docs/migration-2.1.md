@@ -1,6 +1,6 @@
-# Moving from 2.x to 3.0
+# Moving from 2.0 to 2.1
 
-Version 3 renders replies with [TanStack Markdown](https://tanstack.com/markdown) instead of `react-markdown`. The options, the texts, the styles and the rest of the components are the same.
+Version 2.1 renders replies with [TanStack Markdown](https://tanstack.com/markdown) instead of `react-markdown`. The options, the texts, the styles and the rest of the components are the same.
 
 ## 1. If you use `ui.markdownComponents` or `<Markdown components>`
 
